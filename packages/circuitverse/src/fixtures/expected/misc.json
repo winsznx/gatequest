@@ -1,0 +1,39 @@
+{
+  "fixture": "misc-circuitdata.json",
+  "bytes": 49148,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 60033074305,
+      "name": "Main",
+      "element_types": [
+        "ALU",
+        "Adder",
+        "Buffer",
+        "ControlledInverter",
+        "ForceGate",
+        "Input",
+        "Output",
+        "Splitter",
+        "TriState",
+        "Tunnel",
+        "TwoComplement"
+      ]
+    }
+  ],
+  "scope": {
+    "id": 60033074305,
+    "name": "Main"
+  },
+  "verdict": "REJECT",
+  "reason": "unsupported elements present: ALU x1, Adder x1, Buffer x1, ControlledInverter x1, ForceGate x2, Splitter x2, TriState x1, Tunnel x2, TwoComplement x1"
+}

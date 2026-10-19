@@ -1,0 +1,3 @@
+# Standalone workspace root. Without this file, `pnpm install` here resolves the repo-root
+# workspace (which does not list scripts/*) and installs that instead of this package.
+packages: []

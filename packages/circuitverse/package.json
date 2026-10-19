@@ -1,0 +1,17 @@
+{
+  "name": "@gatequest/circuitverse",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "pin-xlayer": "node scripts/pin-xlayer-xor.mjs"
+  },
+  "dependencies": {
+    "@gatequest/logic": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

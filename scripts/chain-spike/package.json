@@ -1,0 +1,19 @@
+{
+  "name": "@gatequest/chain-spike",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only scanner for the TapeOut catalog on X Layer mainnet (chain 196).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "scan": "node scan-catalog.mjs",
+    "live-reads": "node live-reads.mjs",
+    "rpc-proxy": "node rpc-retry-proxy.mjs",
+    "fork-verify": "node fork-verify.mjs"
+  },
+  "dependencies": {
+    "viem": "2.57.7"
+  }
+}

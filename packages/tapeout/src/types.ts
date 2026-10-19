@@ -1,0 +1,108 @@
+/**
+ * Wire-level types for TapeOut circuits, as specified by TAP-02
+ * ("Circuit Netlist Format and Evaluation Semantics") and verified against
+ * X Layer mainnet. Everything here is chain-agnostic data; RPC lives in client.ts.
+ */
+
+export type Hex = `0x${string}`;
+export type Address = `0x${string}`;
+export type Bit = 0 | 1;
+
+export type NandElement = { op: "NAND"; a: number; b: number };
+export type LatchElement = { op: "LATCH"; d: number };
+export type RefElement = {
+  op: "REF";
+  /** Circuits (processor) contract address of the referenced circuit. */
+  cpu: Address;
+  id: bigint;
+  nIns: number;
+  nOuts: number;
+  /** Signal indices feeding the referenced circuit, one per input pin. */
+  ins: number[];
+};
+export type Element = NandElement | LatchElement | RefElement;
+
+/** A netlist plus the pin counts that the processor stores alongside it. */
+export interface Netlist {
+  nIn: number;
+  nOut: number;
+  elements: Element[];
+}
+
+/** Identity of a taped-out circuit: (processor contract, circuit id). */
+export interface CircuitRef {
+  cpu: Address;
+  id: bigint;
+}
+
+/** `circuitInfo(id)` as returned by a processor. gateCount and nState are flattened through REFs. */
+export interface CircuitInfo {
+  nIn: number;
+  nOut: number;
+  nState: number;
+  gateCount: number;
+}
+
+/** A circuit whose REF children can be looked up, ready for local evaluation. */
+export interface ResolvedCircuit extends Netlist {
+  nState: number;
+}
+
+/** Returns the decoded child of a REF, or undefined when it is unknown to the caller. */
+export type CircuitResolver = (ref: CircuitRef) => ResolvedCircuit | undefined;
+
+/**
+ * Codes mirror the processor's revert reasons (TAP-02 §3) so a local rejection
+ * reads the same as the chain's, plus codes for checks only tools perform.
+ */
+export type NetlistIssueCode =
+  | "bad opcode"
+  | "truncated record"
+  | "no outputs"
+  | "too many pins"
+  | "too few signals for outputs"
+  | "NAND: future signal"
+  | "REF: future signal"
+  | "LATCH d out of range"
+  | "REF: unresolved"
+  | "REF: pin mismatch"
+  | "size overflow"
+  | "too many signals";
+
+export interface NetlistIssue {
+  code: NetlistIssueCode;
+  message: string;
+  /** Index of the offending element, when there is one. */
+  element?: number;
+  /** Byte offset in the encoded netlist, for decode failures. */
+  offset?: number;
+}
+
+export interface BeatResult {
+  newState: Bit[];
+  outputs: Bit[];
+}
+
+/**
+ * One `eval` read from the chain, with everything a reviewer needs to repeat it:
+ * the exact calldata, the processor, the block it ran at and how long it took.
+ */
+export interface ChainEvaluation {
+  chainId: number;
+  cpu: Address;
+  id: bigint;
+  inputs: Bit[];
+  packedInput: Hex;
+  packedOutput: Hex;
+  outputs: Bit[];
+  blockNumber: bigint;
+  rpcUrl: string;
+  /** Calldata of the inner `eval(id, inputs)` call, repeatable directly against `cpu`. */
+  calldata: Hex;
+  /** The read is bundled with getBlockNumber() through Multicall3 so the block is exact. */
+  via: "multicall3";
+  /** performance.now()/Date.now() style millisecond timestamps captured by the caller's clock. */
+  startedAt: number;
+  completedAt: number;
+  latencyMs: number;
+}

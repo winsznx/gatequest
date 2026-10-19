@@ -1,0 +1,288 @@
+{
+  "format": "gatequest-compiler-golden/1",
+  "statement": "Every value here was computed locally, not read from a chain: logic.compile produced the bytes and digest, and tapeout.evaluateCombinational produced each truth table row from those bytes. Before writing, each value was checked against tests/oracle (an independent Boolean oracle, a byte-level TAP-02 interpreter and an independent Keccak-256) and against logic.truthTable. The one REF child is the netlist of X Layer OnlyTestXLayer #1, read on 2026-10-18 and pinned as test data, evaluated locally.",
+  "generator": {
+    "command": "WRITE_GOLDEN=1 pnpm vitest run tests/oracle/golden.test.ts",
+    "script": "tests/oracle/write-golden.ts"
+  },
+  "semantics": "TAP-02 netlists. Row index is the LSB-first packed input: input i is bit (i mod 8) of byte floor(i/8), so for nIn <= 8 the eval() input is the single byte equal to the index. Output i is bit i of the packed output. digest is keccak256(bytes).",
+  "fixtures": [
+    {
+      "name": "and-nand-only",
+      "description": "AND as NOT(NAND(A, B)): two NANDs.",
+      "mission": "AND",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x0000000200000300000004000004",
+      "digest": "0x20af4e3adea53490414d22666f3b23fd7bd084cfaf75ba0ba63b776a0135b66b",
+      "nandElements": 2,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [1] }
+      ]
+    },
+    {
+      "name": "and-alternative",
+      "description": "AND from two separate NAND(A, B) gates with swapped pins, plus an unused gate listed first that must not be published.",
+      "mission": "AND",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x000000020000030000000300000200000004000005",
+      "digest": "0x2ea78d9fcc2f4292b9e78c5e29ccc8d89b4da7e64f6949e6fc8fab27aab54d15",
+      "nandElements": 3,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [1] }
+      ]
+    },
+    {
+      "name": "or-three-nand",
+      "description": "OR as NAND(NOT A, NOT B): three NANDs.",
+      "mission": "OR",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x000000020000020000000300000300000004000005",
+      "digest": "0xe367de1c9cf805d29bd8efd0ae81db56aa960b1fdb949cd81dfbf373af40a8bd",
+      "nandElements": 3,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1] },
+        { "index": 3, "inputs": [1, 1], "outputs": [1] }
+      ]
+    },
+    {
+      "name": "xor-four-nand",
+      "description": "XOR from four NANDs, the same topology as X Layer OnlyTestXLayer #1.",
+      "mission": "XOR",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x00000002000003000000020000040000000300000400000005000006",
+      "digest": "0x564b93679937b8cbafd5ae8fd11f7caf200606f267f1cdb37a38f95e361b2a0f",
+      "nandElements": 4,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0] }
+      ]
+    },
+    {
+      "name": "xnor-five-nand",
+      "description": "XNOR as NOT(XOR): five NANDs.",
+      "mission": "XNOR",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x0000000200000300000002000004000000030000040000000500000600000007000007",
+      "digest": "0x72d250b5f004fb89380e3119dff43346d267ca8e217846773298071ed2706956",
+      "nandElements": 5,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [1] },
+        { "index": 1, "inputs": [1, 0], "outputs": [0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [1] }
+      ]
+    },
+    {
+      "name": "half-adder",
+      "description": "Sum = XOR(A, B) and carry = AND(A, B) sharing one NAND(A, B): five NANDs, two outputs.",
+      "mission": "HALF_ADDER",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 2,
+      "bytes": "0x0000000200000300000002000004000000030000040000000500000600000004000004",
+      "digest": "0xfffa29f1e30fa6438ba0e6ebd40ef157b53d0eff3f21cc4bc46942e27cb32ca0",
+      "nandElements": 5,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0, 0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1, 0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1, 0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0, 1] }
+      ]
+    },
+    {
+      "name": "majority-3",
+      "description": "Majority of three as NOT(NAND(A,B) AND NAND(B,C) AND NAND(A,C)): six NANDs.",
+      "mission": "MAJORITY",
+      "passesMission": true,
+      "nIn": 3,
+      "nOut": 1,
+      "bytes": "0x000000020000030000000300000400000002000004000000050000060000000800000800000009000007",
+      "digest": "0xbc005b8ac8e14fcb7c6408d3c32d4c03966297ba7fc90ad152836805eff42d78",
+      "nandElements": 6,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0, 0], "outputs": [0] },
+        { "index": 2, "inputs": [0, 1, 0], "outputs": [0] },
+        { "index": 3, "inputs": [1, 1, 0], "outputs": [1] },
+        { "index": 4, "inputs": [0, 0, 1], "outputs": [0] },
+        { "index": 5, "inputs": [1, 0, 1], "outputs": [1] },
+        { "index": 6, "inputs": [0, 1, 1], "outputs": [1] },
+        { "index": 7, "inputs": [1, 1, 1], "outputs": [1] }
+      ]
+    },
+    {
+      "name": "full-adder-nine-nand",
+      "description": "The classic nine-NAND full adder: sum and carry out of A + B + Cin.",
+      "mission": "FULL_ADDER",
+      "passesMission": true,
+      "nIn": 3,
+      "nOut": 2,
+      "bytes": "0x000000020000030000000200000500000003000005000000060000070000000800000400000008000009000000040000090000000a00000b00000005000009",
+      "digest": "0xd445597ebd7dc88dadd914a29921b20d2b663e1d4c9f11d429e1a71330849761",
+      "nandElements": 9,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0, 0], "outputs": [0, 0] },
+        { "index": 1, "inputs": [1, 0, 0], "outputs": [1, 0] },
+        { "index": 2, "inputs": [0, 1, 0], "outputs": [1, 0] },
+        { "index": 3, "inputs": [1, 1, 0], "outputs": [0, 1] },
+        { "index": 4, "inputs": [0, 0, 1], "outputs": [1, 0] },
+        { "index": 5, "inputs": [1, 0, 1], "outputs": [0, 1] },
+        { "index": 6, "inputs": [0, 1, 1], "outputs": [0, 1] },
+        { "index": 7, "inputs": [1, 1, 1], "outputs": [1, 1] }
+      ]
+    },
+    {
+      "name": "wrong-xor-missing-half",
+      "description": "Meant to be XOR, but computes A AND NOT B: fails the XOR mission first on row 2 (A=0, B=1).",
+      "mission": "XOR",
+      "passesMission": false,
+      "nIn": 2,
+      "nOut": 1,
+      "bytes": "0x000000030000030000000200000400000005000005",
+      "digest": "0x9253e18d404d8fc76663df39585e4d9aab70366bfd91695e6d3e73cd4035eea0",
+      "nandElements": 3,
+      "refElements": 0,
+      "bufferedOutputs": 0,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1] },
+        { "index": 2, "inputs": [0, 1], "outputs": [0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0] }
+      ]
+    },
+    {
+      "name": "nand-feeds-and",
+      "description": "Output N is NAND(A, B), and the same gate also feeds the NOT that drives output Y: an output driver that feeds another gate.",
+      "mission": "NAND, AND",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 2,
+      "bytes": "0x000000020000030000000400000400000004000004000000050000050000000600000600000007000007",
+      "digest": "0xdcc80c8ac85a198abfd5db5259ebd07682598483aad895f1d3009541a735d346",
+      "nandElements": 6,
+      "refElements": 0,
+      "bufferedOutputs": 2,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [1, 0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1, 0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1, 0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0, 1] }
+      ]
+    },
+    {
+      "name": "input-passthrough",
+      "description": "Output A' is wired straight from input A, which the processor cannot expose without a buffer.",
+      "mission": "A, NAND",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 2,
+      "bytes": "0x0000000200000300000002000002000000040000040000000500000500000006000006",
+      "digest": "0x2f4983be2a568e3418bebabf7e7624ef6ab2f0a3f418e2965ccd83450a34e69f",
+      "nandElements": 5,
+      "refElements": 0,
+      "bufferedOutputs": 2,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0, 1] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1, 1] },
+        { "index": 2, "inputs": [0, 1], "outputs": [0, 1] },
+        { "index": 3, "inputs": [1, 1], "outputs": [1, 0] }
+      ]
+    },
+    {
+      "name": "shared-output",
+      "description": "One XOR signal drives two outputs, which cannot both be the last signal without buffers.",
+      "mission": "XOR, XOR",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 2,
+      "bytes": "0x0000000200000300000002000004000000030000040000000500000600000007000007000000070000070000000800000800000009000009",
+      "digest": "0x07afb079d64a58d678f63ea8edd701ff5e917744f36e69a141d774bf5afd36b5",
+      "nandElements": 8,
+      "refElements": 0,
+      "bufferedOutputs": 2,
+      "refs": [],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0, 0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1, 1] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1, 1] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0, 0] }
+      ]
+    },
+    {
+      "name": "half-adder-ref-xor",
+      "description": "Half adder whose sum is a REF to X Layer OnlyTestXLayer #1 (another author's XOR) and whose carry is NOT(NAND(A, B)).",
+      "mission": "HALF_ADDER",
+      "passesMission": true,
+      "nIn": 2,
+      "nOut": 2,
+      "bytes": "0x0000000200000302839bdd6fa7a66416a609a735e11de5411b98574e0000000000000001020100000200000300000004000004",
+      "digest": "0x629678c83fa3b7413ccc535554b7cfca018bc2576a9ee6685279b063bf63d0a4",
+      "nandElements": 2,
+      "refElements": 1,
+      "bufferedOutputs": 0,
+      "refs": [
+        {
+          "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+          "id": "1",
+          "nIn": 2,
+          "nOut": 1,
+          "netlist": "0x00000002000003000000020000040000000300000400000005000006",
+          "source": "X Layer OnlyTestXLayer #1 (0x839bdD6fa7A66416A609A735e11DE5411B98574e #1), netlist read on 2026-10-18"
+        }
+      ],
+      "truthTable": [
+        { "index": 0, "inputs": [0, 0], "outputs": [0, 0] },
+        { "index": 1, "inputs": [1, 0], "outputs": [1, 0] },
+        { "index": 2, "inputs": [0, 1], "outputs": [1, 0] },
+        { "index": 3, "inputs": [1, 1], "outputs": [0, 1] }
+      ]
+    }
+  ]
+}

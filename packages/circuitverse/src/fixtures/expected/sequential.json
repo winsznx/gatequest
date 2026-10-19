@@ -1,0 +1,36 @@
+{
+  "fixture": "sequential-circuitdata.json",
+  "bytes": 36439,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 81140742990,
+      "name": "Main",
+      "element_types": [
+        "Clock",
+        "DflipFlop",
+        "Dlatch",
+        "Input",
+        "JKflipFlop",
+        "Output",
+        "SRflipFlop",
+        "TflipFlop"
+      ]
+    }
+  ],
+  "scope": {
+    "id": 81140742990,
+    "name": "Main"
+  },
+  "verdict": "REJECT",
+  "reason": "unsupported elements present: Clock x1, DflipFlop x1, Dlatch x1, JKflipFlop x1, SRflipFlop x1, TflipFlop x1"
+}

@@ -1,0 +1,104 @@
+{
+  "fixture": "subCircuit-circuitdata.json",
+  "bytes": 24590,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 98622262167,
+      "name": "Half-adder",
+      "element_types": [
+        "AndGate",
+        "Input",
+        "Output",
+        "XorGate"
+      ]
+    },
+    {
+      "id": 69980799589,
+      "name": "Main",
+      "element_types": [
+        "Input",
+        "OrGate",
+        "Output",
+        "SubCircuit"
+      ]
+    }
+  ],
+  "scope": {
+    "id": 98622262167,
+    "name": "Half-adder"
+  },
+  "unsupported_elements": {},
+  "ignored_annotations": {},
+  "dropped_unclaimed_nodes": [],
+  "nets": 4,
+  "counts": {
+    "inputs": 2,
+    "outputs": 2,
+    "gates": 2
+  },
+  "selected": {
+    "inputs": [
+      "Input[0]:inp1",
+      "Input[1]:inp2"
+    ],
+    "outputs": [
+      "Output[0]:sum<-XorGate[0]",
+      "Output[1]:carry<-AndGate[0]"
+    ],
+    "gates": [
+      "AndGate[0]:AND(Input[1],Input[0])",
+      "XorGate[0]:XOR(Input[0],Input[1])"
+    ]
+  },
+  "nand_netlist": {
+    "nIn": 2,
+    "nOut": 2,
+    "gateCount": 5,
+    "hex": "0x0000000200000300000002000004000000030000040000000500000600000004000004",
+    "records": [
+      "s4=NAND(s2,s3) <- AndGate[0]/nand",
+      "s5=NAND(s2,s4) <- XorGate[0]/x1",
+      "s6=NAND(s3,s4) <- XorGate[0]/x2",
+      "s7=NAND(s5,s6) <- Output[0]/out",
+      "s8=NAND(s4,s4) <- Output[1]/out"
+    ]
+  },
+  "truth_table": [
+    {
+      "in": "00",
+      "inputs_packed_hex": "00",
+      "cv": "00",
+      "nand": "00"
+    },
+    {
+      "in": "01",
+      "inputs_packed_hex": "02",
+      "cv": "10",
+      "nand": "10"
+    },
+    {
+      "in": "10",
+      "inputs_packed_hex": "01",
+      "cv": "10",
+      "nand": "10"
+    },
+    {
+      "in": "11",
+      "inputs_packed_hex": "03",
+      "cv": "01",
+      "nand": "01"
+    }
+  ],
+  "equivalence_mismatches": 0,
+  "verdict": "ACCEPT"
+}

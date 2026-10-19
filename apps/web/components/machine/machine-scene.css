@@ -1,0 +1,384 @@
+/*
+ * Machine scene illustration. Every color is a design token so dark mode follows the
+ * theme. Outlines keep 1.5px at any scene size (non-scaling); cables and belts scale
+ * with the drawing on purpose so they stay heavier than the outlines.
+ *
+ * A plain stylesheet with gqm- prefixed classes, mirrored in scene-styles.ts: the app's
+ * Turbopack rule for *.css re-emits *.module.css as global CSS, so CSS modules would
+ * export no class names.
+ */
+
+.gqm-drawing {
+  /* Generated from a damped spring (zeta 0.62): ~8% overshoot, settled at the end. */
+  --ease-spring: linear(
+    0,
+    0.084,
+    0.273,
+    0.492,
+    0.695,
+    0.858,
+    0.973,
+    1.043,
+    1.076,
+    1.083,
+    1.075,
+    1.058,
+    1.04,
+    1.023,
+    1.01,
+    1.001,
+    0.996,
+    0.993,
+    0.993,
+    0.994,
+    1
+  );
+  /* Gravity drop that lands at 62% and bounces 7% back up. */
+  --ease-drop: linear(
+    0,
+    0.007,
+    0.026,
+    0.059,
+    0.104,
+    0.163,
+    0.234,
+    0.319,
+    0.416,
+    0.527,
+    0.65,
+    0.787,
+    0.937,
+    0.983,
+    0.96,
+    0.945,
+    0.94,
+    0.946,
+    0.96,
+    0.979,
+    1
+  );
+  /* Press slam: contact at 64% of 340ms (~220ms), then a short settle. */
+  --ease-slam: linear(
+    0,
+    0.006,
+    0.024,
+    0.055,
+    0.098,
+    0.153,
+    0.22,
+    0.299,
+    0.391,
+    0.494,
+    0.61,
+    0.739,
+    0.879,
+    0.996,
+    0.979,
+    0.967,
+    0.962,
+    0.964,
+    0.973,
+    0.986,
+    1
+  );
+  display: block;
+  overflow: hidden;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Bodies: flat fill + 1.5px ink outline */
+
+.gqm-steel,
+.gqm-steel-deep,
+.gqm-kraft,
+.gqm-paper,
+.gqm-tray,
+.gqm-glass,
+.gqm-line,
+.gqm-lamp {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.gqm-steel {
+  fill: var(--steel);
+}
+
+.gqm-tray {
+  fill: var(--tray);
+}
+
+.gqm-fill-steel {
+  fill: var(--steel);
+}
+
+.gqm-fill-ink {
+  fill: var(--ink);
+}
+
+.gqm-perf-holes {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 0 6;
+}
+
+.gqm-steel-deep {
+  fill: var(--steel-deep);
+}
+
+.gqm-kraft {
+  fill: var(--kraft);
+}
+
+.gqm-paper {
+  fill: var(--paper);
+}
+
+.gqm-glass {
+  fill: var(--glass);
+}
+
+.gqm-line {
+  fill: none;
+}
+
+.gqm-detail {
+  fill: none;
+  stroke: color-mix(in oklab, var(--ink) 45%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.gqm-tape {
+  fill: color-mix(in oklab, var(--kraft) 72%, var(--ink));
+}
+
+.gqm-floor-band {
+  fill: var(--tray);
+}
+
+.gqm-floor-grid {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Plan-view belts are wide strokes: an ink edge, then the belt surface on top. */
+.gqm-lane-edge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 60;
+  stroke-linecap: butt;
+}
+
+.gqm-lane-surface {
+  fill: none;
+  stroke: var(--steel-deep);
+  stroke-width: 57;
+  stroke-linecap: butt;
+}
+
+.gqm-tread {
+  fill: none;
+  stroke: color-mix(in oklab, var(--ink) 30%, transparent);
+  stroke-linecap: butt;
+}
+
+.gqm-conduit {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Lamps */
+
+.gqm-lamp {
+  fill: var(--paper);
+  transition: fill 120ms ease-out;
+}
+
+.gqm-lamp-hi {
+  fill: var(--signal-hi);
+}
+
+.gqm-lamp-caution {
+  fill: var(--caution);
+}
+
+.gqm-lamp-fault {
+  fill: var(--fault);
+}
+
+.gqm-glow {
+  fill: var(--signal-hi);
+  opacity: 0.22;
+}
+
+.gqm-beam {
+  fill: none;
+  stroke: var(--signal-hi);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+/* Cables: an ink casing with a core in the signal color */
+
+.gqm-cable-casing {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.gqm-cable-core {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.gqm-tone-hi {
+  stroke: var(--signal-hi);
+}
+
+.gqm-tone-lo {
+  stroke: var(--signal-lo);
+}
+
+.gqm-tone-floating {
+  stroke: var(--caution);
+  stroke-dasharray: 6 5;
+}
+
+.gqm-tone-fault {
+  stroke: var(--fault);
+  stroke-dasharray: 6 5;
+}
+
+/*
+ * The new value travels from the cable's source to its destination. An input cable and
+ * the output cable after it share --dur-pulse, so input to actuator takes about 250ms.
+ */
+.gqm-cable-wipe {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: gqm-cable-wipe calc(var(--dur-pulse) * 0.52)
+    cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+
+@keyframes gqm-cable-wipe {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Actuators. Durations come from the --dur-* scene tokens, which reduced motion zeroes. */
+
+.gqm-door {
+  transition: transform var(--dur-door) var(--ease-drop);
+}
+
+.gqm-door-open {
+  transform: translateY(-84px);
+  transition-duration: calc(var(--dur-door) * 1.05);
+  transition-timing-function: var(--ease-spring);
+}
+
+.gqm-flap {
+  transition: transform var(--dur-flap) cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.gqm-flap-right {
+  transform: rotate(32deg);
+}
+
+.gqm-ram {
+  transition: transform calc(var(--dur-press) * 1.4)
+    cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* The slam curve makes contact at 64% of its run, so the head lands at --dur-press. */
+.gqm-ram-fired {
+  transform: translateY(72px);
+  transition-duration: calc(var(--dur-press) / 0.64);
+  transition-timing-function: var(--ease-slam);
+}
+
+.gqm-guard {
+  transition: transform 280ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.gqm-guard-open {
+  transform: translateY(-92px);
+}
+
+.gqm-cap {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  transition:
+    transform 90ms ease-out,
+    fill 90ms ease-out;
+}
+
+.gqm-cap-pressed {
+  fill: var(--signal-hi);
+  transform: translateY(3px);
+}
+
+/* Rendered once per strike, so the flash plays when the press fires and never on load. */
+.gqm-impact {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  animation: gqm-impact 300ms ease-out both;
+}
+
+@keyframes gqm-impact {
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.gqm-preview-outline {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Pooled parcels stay hidden until the belt loop places them. */
+.gqm-parcel-slot {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gqm-lamp,
+  .gqm-door,
+  .gqm-flap,
+  .gqm-ram,
+  .gqm-guard,
+  .gqm-cap {
+    transition: none;
+  }
+
+  .gqm-impact {
+    animation: none;
+  }
+
+  .gqm-cable-wipe {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

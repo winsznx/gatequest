@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+/*
+ * Tokens mirror docs/DESIGN.md, each with its light and dark value in one
+ * light-dark() call. <html> always carries the resolved data-theme once the
+ * inline theme script runs; color-scheme: light dark covers the no-JS case by
+ * following the OS.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light dark;
+
+  --r-panel: 12px;
+  --r-control: 8px;
+  --r-chip: 4px;
+
+  /* Scene motion from DESIGN.md. Zeroed under reduced motion, so scenes snap. */
+  --dur-door: 400ms;
+  --dur-flap: 300ms;
+  --dur-press: 220ms;
+  --dur-pulse: 250ms;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/*
+ * Declared on every [data-theme] element as well as :root. The build (Lightning
+ * CSS) compiles light-dark() into custom properties that resolve where a token
+ * is declared, so a nested theme, like the style guide's side-by-side frames,
+ * needs its own declaration to pick its side.
+ */
+:root,
+[data-theme] {
+  --bench: light-dark(#f6f3ea, #11171d);
+  --paper: light-dark(#ffffff, #202932);
+  --tray: light-dark(#eae6da, #2d3a44);
+  --ink: light-dark(#1e2a35, #e9f0ef);
+  --graphite: light-dark(#5a6870, #a1b8bb);
+  --rule: light-dark(#d8ddd9, #36505a);
+  --signal-hi: #168d9a;
+  --signal-hi-ink: light-dark(#0e6f79, #4fc3cf);
+  --signal-lo: light-dark(#6b7e88, #8296a0);
+  --caution: #eaab4d;
+  --caution-ink: light-dark(#8a5a12, #f0c27a);
+  --fault: #c64848;
+  --fault-ink: light-dark(#a63a3a, #e07a7a);
+  --pass: #2a7d65;
+  --pass-ink: light-dark(#22694f, #5dbb98);
+
+  /* Text on filled --signal-hi-ink controls: white in light (5.88:1), bench in dark (8.62:1). */
+  --on-signal: light-dark(#ffffff, #11171d);
+
+  /* Interaction states lean toward --ink, so hover reads as more contrast in both themes. */
+  --tray-strong: color-mix(in oklab, var(--tray) 88%, var(--ink));
+  --signal-hi-ink-strong: color-mix(
+    in oklab,
+    var(--signal-hi-ink) 85%,
+    var(--ink)
+  );
+
+  /* Scene-only colors. Never used for UI chrome. */
+  --steel: light-dark(#b9c3c6, #4a5a64);
+  --steel-deep: light-dark(#8e9ba0, #3a4852);
+  --kraft: light-dark(#c9a27a, #9c7b58);
+  --glass: color-mix(in oklab, var(--signal-hi) 8%, transparent);
+
+  /*
+   * A published module's DIP chip, on the machine and on the wiring board. The
+   * epoxy keeps one dark body in both themes, like a real part; its outline uses
+   * --ink so it still separates from a dark bench.
+   */
+  --chip-body: #1b232b;
+  --chip-print: #e6ecea;
+
+  /* Only lifted elements (a dragged gate, an open popover) get a shadow. */
+  --lift-shadow:
+    0 12px 28px -12px light-dark(rgb(30 42 53 / 0.35), rgb(0 0 0 / 0.7)),
+    0 2px 6px -2px light-dark(rgb(30 42 53 / 0.18), rgb(0 0 0 / 0.5));
+  /* The same lift for SVG parts, which take a drop-shadow() filter instead. */
+  --lift-drop-shadow: light-dark(rgb(30 42 53 / 0.28), rgb(0 0 0 / 0.6));
+}
+
+@theme inline {
+  --color-bench: var(--bench);
+  --color-paper: var(--paper);
+  --color-tray: var(--tray);
+  --color-tray-strong: var(--tray-strong);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-rule: var(--rule);
+  --color-signal-hi: var(--signal-hi);
+  --color-signal-hi-ink: var(--signal-hi-ink);
+  --color-signal-hi-ink-strong: var(--signal-hi-ink-strong);
+  --color-signal-lo: var(--signal-lo);
+  --color-caution: var(--caution);
+  --color-caution-ink: var(--caution-ink);
+  --color-fault: var(--fault);
+  --color-fault-ink: var(--fault-ink);
+  --color-pass: var(--pass);
+  --color-pass-ink: var(--pass-ink);
+  --color-on-signal: var(--on-signal);
+  --color-steel: var(--steel);
+  --color-steel-deep: var(--steel-deep);
+  --color-kraft: var(--kraft);
+  --color-glass: var(--glass);
+  --color-chip-body: var(--chip-body);
+  --color-chip-print: var(--chip-print);
+
+  --radius-panel: var(--r-panel);
+  --radius-control: var(--r-control);
+  --radius-chip: var(--r-chip);
+
+  --shadow-lift: var(--lift-shadow);
+}
+
+@theme {
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), ui-monospace, "SF Mono", Menlo, Consolas,
+    monospace;
+
+  --text-h1: 2.125rem;
+  --text-h1--line-height: 2.5rem;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h1--font-weight: 600;
+  --text-h1-lg: 3.25rem;
+  --text-h1-lg--line-height: 3.5rem;
+  --text-h1-lg--letter-spacing: -0.02em;
+  --text-h1-lg--font-weight: 600;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 2.125rem;
+  --text-h2--letter-spacing: -0.015em;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.5rem;
+  --text-h3--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-control: 0.875rem;
+  --text-control--line-height: 1.25rem;
+  --text-control--font-weight: 500;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-meta-sm: 0.75rem;
+  --text-meta-sm--line-height: 1rem;
+
+  --ease-settle: cubic-bezier(0.2, 0, 0, 1);
+  --ease-machine: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@utility page-width {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bench);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal-hi-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--signal-hi) 28%, transparent);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* biome-ignore-start lint/complexity/noImportantStyles: reduced motion has to win over every component's own transition and animation utilities */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* A loading spinner is essential feedback: it keeps turning, slower. */
+    .animate-spin {
+      animation-duration: 1.6s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: reduced motion has to win over every component's own transition and animation utilities */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-door: 0ms;
+    --dur-flap: 0ms;
+    --dur-press: 0ms;
+    --dur-pulse: 0ms;
+  }
+}

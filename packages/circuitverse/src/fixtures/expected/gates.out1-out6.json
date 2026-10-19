@@ -1,0 +1,104 @@
+{
+  "fixture": "gates-circuitdata.json",
+  "bytes": 17727,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 11597572508,
+      "name": "Main",
+      "element_types": [
+        "AndGate",
+        "Input",
+        "NandGate",
+        "NorGate",
+        "NotGate",
+        "OrGate",
+        "Output",
+        "XnorGate",
+        "XorGate"
+      ]
+    }
+  ],
+  "scope": {
+    "id": 11597572508,
+    "name": "Main"
+  },
+  "unsupported_elements": {},
+  "ignored_annotations": {},
+  "dropped_unclaimed_nodes": [],
+  "nets": 9,
+  "counts": {
+    "inputs": 2,
+    "outputs": 7,
+    "gates": 7
+  },
+  "selected": {
+    "inputs": [
+      "Input[0]:inp1",
+      "Input[1]:inp2"
+    ],
+    "outputs": [
+      "Output[0]:out1<-AndGate[0]",
+      "Output[5]:out6<-XorGate[0]"
+    ],
+    "gates": [
+      "AndGate[0]:AND(Input[0],Input[1])",
+      "XorGate[0]:XOR(Input[0],Input[1])"
+    ]
+  },
+  "nand_netlist": {
+    "nIn": 2,
+    "nOut": 2,
+    "gateCount": 5,
+    "hex": "0x0000000200000300000002000004000000030000040000000400000400000005000006",
+    "records": [
+      "s4=NAND(s2,s3) <- AndGate[0]/nand",
+      "s5=NAND(s2,s4) <- XorGate[0]/x1",
+      "s6=NAND(s3,s4) <- XorGate[0]/x2",
+      "s7=NAND(s4,s4) <- Output[0]/out",
+      "s8=NAND(s5,s6) <- Output[5]/out"
+    ]
+  },
+  "truth_table": [
+    {
+      "in": "00",
+      "inputs_packed_hex": "00",
+      "cv": "00",
+      "nand": "00"
+    },
+    {
+      "in": "01",
+      "inputs_packed_hex": "02",
+      "cv": "01",
+      "nand": "01"
+    },
+    {
+      "in": "10",
+      "inputs_packed_hex": "01",
+      "cv": "01",
+      "nand": "01"
+    },
+    {
+      "in": "11",
+      "inputs_packed_hex": "03",
+      "cv": "10",
+      "nand": "10"
+    }
+  ],
+  "equivalence_mismatches": 0,
+  "circuitverse_testbench": {
+    "groups": "AndGate,OrGate,nandGate,xorGate,norGate,notGate,xnorGate",
+    "rows_checked": 26,
+    "rows_failed": 0
+  },
+  "verdict": "ACCEPT"
+}

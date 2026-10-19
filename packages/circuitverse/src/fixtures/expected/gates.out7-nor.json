@@ -1,0 +1,101 @@
+{
+  "fixture": "gates-circuitdata.json",
+  "bytes": 17727,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 11597572508,
+      "name": "Main",
+      "element_types": [
+        "AndGate",
+        "Input",
+        "NandGate",
+        "NorGate",
+        "NotGate",
+        "OrGate",
+        "Output",
+        "XnorGate",
+        "XorGate"
+      ]
+    }
+  ],
+  "scope": {
+    "id": 11597572508,
+    "name": "Main"
+  },
+  "unsupported_elements": {},
+  "ignored_annotations": {},
+  "dropped_unclaimed_nodes": [],
+  "nets": 9,
+  "counts": {
+    "inputs": 2,
+    "outputs": 7,
+    "gates": 7
+  },
+  "selected": {
+    "inputs": [
+      "Input[0]:inp1",
+      "Input[1]:inp2"
+    ],
+    "outputs": [
+      "Output[6]:out7<-NorGate[0]"
+    ],
+    "gates": [
+      "NorGate[0]:NOR(Input[0],Input[1])"
+    ]
+  },
+  "nand_netlist": {
+    "nIn": 2,
+    "nOut": 1,
+    "gateCount": 4,
+    "hex": "0x00000002000002000000030000030000000400000500000006000006",
+    "records": [
+      "s4=NAND(s2,s2) <- NorGate[0]/not",
+      "s5=NAND(s3,s3) <- NorGate[0]/not",
+      "s6=NAND(s4,s5) <- NorGate[0]/or",
+      "s7=NAND(s6,s6) <- Output[6]/out"
+    ]
+  },
+  "truth_table": [
+    {
+      "in": "00",
+      "inputs_packed_hex": "00",
+      "cv": "1",
+      "nand": "1"
+    },
+    {
+      "in": "01",
+      "inputs_packed_hex": "02",
+      "cv": "0",
+      "nand": "0"
+    },
+    {
+      "in": "10",
+      "inputs_packed_hex": "01",
+      "cv": "0",
+      "nand": "0"
+    },
+    {
+      "in": "11",
+      "inputs_packed_hex": "03",
+      "cv": "0",
+      "nand": "0"
+    }
+  ],
+  "equivalence_mismatches": 0,
+  "circuitverse_testbench": {
+    "groups": "AndGate,OrGate,nandGate,xorGate,norGate,notGate,xnorGate",
+    "rows_checked": 26,
+    "rows_failed": 0
+  },
+  "verdict": "ACCEPT"
+}

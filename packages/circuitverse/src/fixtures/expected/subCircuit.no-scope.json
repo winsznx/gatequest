@@ -1,0 +1,38 @@
+{
+  "fixture": "subCircuit-circuitdata.json",
+  "bytes": 24590,
+  "top_level_keys": [
+    "name",
+    "timePeriod",
+    "clockEnabled",
+    "projectId",
+    "focussedCircuit",
+    "orderedTabs",
+    "scopes"
+  ],
+  "format": "legacy saved project (scopes[])",
+  "scopes": [
+    {
+      "id": 98622262167,
+      "name": "Half-adder",
+      "element_types": [
+        "AndGate",
+        "Input",
+        "Output",
+        "XorGate"
+      ]
+    },
+    {
+      "id": 69980799589,
+      "name": "Main",
+      "element_types": [
+        "Input",
+        "OrGate",
+        "Output",
+        "SubCircuit"
+      ]
+    }
+  ],
+  "verdict": "REJECT",
+  "reason": "project has 2 scopes [('Half-adder', 98622262167), ('Main', 69980799589)]; pass --scope"
+}

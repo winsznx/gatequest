@@ -1,0 +1,18 @@
+{
+  "name": "@gatequest/content",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "pin": "node scripts/pin-modules.mjs"
+  },
+  "dependencies": {
+    "@gatequest/logic": "workspace:*",
+    "@gatequest/tapeout": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
