@@ -64,6 +64,31 @@ function Pills({
   );
 }
 
+/**
+ * Where the packed byte gets a column of its own: once the table is wide enough for it beside the
+ * input pills, which takes more room the more inputs there are. Below that the byte sits under the
+ * pills in every row alike. Written out in full so Tailwind sees each class.
+ */
+const BYTE_COLUMN = {
+  few: {
+    cell: "hidden @min-[14.25rem]:table-cell",
+    inline: "@min-[14.25rem]:hidden",
+  },
+  three: {
+    cell: "hidden @min-[15.75rem]:table-cell",
+    inline: "@min-[15.75rem]:hidden",
+  },
+  many: {
+    cell: "hidden @min-[17.25rem]:table-cell",
+    inline: "@min-[17.25rem]:hidden",
+  },
+} as const;
+
+function byteColumn(inputCount: number): { cell: string; inline: string } {
+  if (inputCount <= 2) return BYTE_COLUMN.few;
+  return inputCount === 3 ? BYTE_COLUMN.three : BYTE_COLUMN.many;
+}
+
 interface TruthTablePanelProps {
   inputs: readonly MachinePort[];
   outputs: readonly MachinePort[];
@@ -97,6 +122,7 @@ export function TruthTablePanel({
 }: TruthTablePanelProps): ReactElement {
   const firstFailing = check?.firstFailingIndex ?? null;
   const firstInput = inputs[0]?.label;
+  const byte = byteColumn(inputs.length);
 
   return (
     <Panel
@@ -129,17 +155,18 @@ export function TruthTablePanel({
               <th scope="col" className="py-1.5 pr-1 font-medium">
                 Inputs
               </th>
+              <th
+                scope="col"
+                className={cx("py-1.5 pr-2 font-medium", byte.cell)}
+              >
+                Byte
+              </th>
               <th scope="col" className="py-1.5 pr-1 font-medium">
                 Your draft
               </th>
               {expected ? (
-                <th scope="col" className="py-1.5 pr-1 font-medium">
-                  Expected
-                </th>
-              ) : null}
-              {check ? (
                 <th scope="col" className="py-1.5 font-medium">
-                  Check
+                  Expected
                 </th>
               ) : null}
             </tr>
@@ -177,49 +204,55 @@ export function TruthTablePanel({
                       type="button"
                       onClick={() => onSetInputs([...row.inputs])}
                       aria-label={`Set the machine to ${caseWords(inputs, row.inputs)}, packed ${packBits(row.inputs)}${onMachine ? ", showing now" : ""}`}
-                      className="inline-flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-chip p-0.5 text-left hover:bg-tray-strong max-sm:min-h-11"
+                      className="inline-flex cursor-pointer flex-col items-start gap-0.5 rounded-chip p-0.5 text-left hover:bg-tray-strong max-sm:min-h-11"
                     >
                       <Pills values={row.inputs} ports={inputs} />
-                      {/* Ink, not graphite: the hover fill would take graphite under 4.5:1. */}
-                      <span className="font-mono text-meta-sm text-ink">
+                      {/* In a narrow column the byte sits under the pills in every row alike. Ink, not
+                          graphite: the hover fill would take graphite under 4.5:1. */}
+                      <span
+                        className={cx(
+                          "font-mono text-meta-sm text-ink",
+                          byte.inline,
+                        )}
+                      >
                         {packBits(row.inputs)}
                       </span>
                     </button>
                   </td>
-                  <td className={cell}>
-                    <Pills values={row.outputs} ports={outputs} />
+                  {/* Where there is room the byte has its own column, so a row stays one line. */}
+                  <td className={cx(cell, "pr-2", byte.cell)}>
+                    <span className="whitespace-nowrap font-mono text-meta-sm text-ink">
+                      {packBits(row.inputs)}
+                    </span>
                   </td>
-                  {expected ? (
-                    <td className={cell}>
-                      <Pills
-                        values={expected[row.index] ?? []}
-                        ports={outputs}
-                      />
-                    </td>
-                  ) : null}
-                  {check ? (
-                    <td className={cx(cell, "pr-0")}>
-                      {verdict ? (
-                        <span
-                          title={verdict.words}
-                          className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-ink"
-                        >
-                          {/* The icon carries the tone; the words stay ink so they read on the highlighted row's tray fill. */}
-                          <verdict.Icon
-                            size={14}
-                            className={cx("shrink-0", verdict.tone)}
-                          />
-                          {/* In the narrow inspector column the icon's shape carries the verdict. */}
-                          <span className="sr-only @min-[18rem]:not-sr-only">
-                            {verdict.words}
-                          </span>
-                          {first ? (
-                            <span className="sr-only">
-                              , first failing case
+                  <td className={cell}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Pills values={row.outputs} ports={outputs} />
+                      {/* The verdict's place is kept from the start, so a run never reflows the table. */}
+                      {expected ? (
+                        <span className="inline-flex w-3.5 shrink-0 justify-center">
+                          {verdict ? (
+                            <span title={verdict.words} className="inline-flex">
+                              <verdict.Icon
+                                size={14}
+                                className={cx("shrink-0", verdict.tone)}
+                              />
+                              <span className="sr-only">
+                                {verdict.words}
+                                {first ? ", first failing case" : ""}
+                              </span>
                             </span>
                           ) : null}
                         </span>
                       ) : null}
+                    </span>
+                  </td>
+                  {expected ? (
+                    <td className={cx(cell, "pr-0")}>
+                      <Pills
+                        values={expected[row.index] ?? []}
+                        ports={outputs}
+                      />
                     </td>
                   ) : null}
                 </tr>

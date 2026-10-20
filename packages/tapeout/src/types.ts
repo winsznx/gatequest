@@ -91,6 +91,31 @@ export interface BeatResult {
  */
 export type ChainNetwork = "x-layer" | "local-fork";
 
+/** How one HTTP request to an RPC endpoint ended. */
+export type RpcAttemptOutcome =
+  /** A JSON-RPC result came back. */
+  | "answered"
+  /** The endpoint answered that the call reverted. */
+  | "reverted"
+  /** HTTP 429, 502, 503 or 504, or JSON-RPC -32016: the endpoint is busy, so it is asked again. */
+  | "overloaded"
+  /** No answer within the timeout of the attempt. */
+  | "timeout"
+  /** The endpoint could not be reached, or failed with another HTTP 5xx. */
+  | "unavailable"
+  /** Any other HTTP or JSON-RPC error, or a response that is not JSON-RPC. */
+  | "error"
+  /** The caller cancelled it before the endpoint answered. */
+  | "aborted";
+
+/** One HTTP request a reader sent: where it went, how it ended and how long it took. */
+export interface RpcAttempt {
+  url: string;
+  outcome: RpcAttemptOutcome;
+  /** Milliseconds from sending the request to its answer or failure, by performance.now(). */
+  ms: number;
+}
+
 /**
  * One `eval` read from the chain, with everything a reviewer needs to repeat it:
  * the exact calldata, the processor, the block it ran at and how long it took.
@@ -115,4 +140,14 @@ export interface ChainEvaluation {
   startedAt: number;
   completedAt: number;
   latencyMs: number;
+  /**
+   * Every attempt at the eth_calls that carried the evals of the read that returned this row, in
+   * the order they were sent: an overloaded endpoint asked again, endpoints that gave no answer,
+   * and the calls that answered (latencyMs times the one that answered this row). Rows from one
+   * evaluate or evaluateMany call share the list. The reader's eth_chainId check and circuitInfo
+   * read are left out; an endpoint where either gave no answer is left as well, so the list can
+   * show an answered attempt on an endpoint that the read then moved on from. Set on every
+   * evaluation a reader returns; a value built by hand may leave it out.
+   */
+  attempts?: readonly RpcAttempt[];
 }

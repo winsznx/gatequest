@@ -14,8 +14,10 @@ import {
 import { MeasureLatency } from "@/components/proof/measure-latency";
 import { SourceLegend } from "@/components/proof/source-legend";
 import { HexValue } from "@/components/ui/hex-value";
+import { joinWords } from "@/lib/hints";
 import { curatedModuleLabel } from "@/lib/module-machine";
 import { rpcHost } from "@/lib/rpc-host";
+import { SEEDED_MISSIONS } from "@/lib/seeded-missions";
 
 export const metadata: Metadata = {
   title: "Proof",
@@ -68,6 +70,14 @@ export default function ProofPage(): ReactElement {
   const traceChild = getModule("trace-243-1");
   const traceParent = getModule("trace-243-2");
   const hosts = X_LAYER.rpcUrls.map(rpcHost);
+  const seedAuthors = [
+    ...new Map(
+      SEEDED_MISSIONS.map((mission) => [
+        mission.author.toLowerCase(),
+        mission.author,
+      ]),
+    ).values(),
+  ];
 
   return (
     <div className="page-width py-10 md:py-14">
@@ -197,18 +207,44 @@ export default function ProofPage(): ReactElement {
             <span className="font-mono text-ink">
               {formatBlock(BigInt(DEPLOYMENT_READ.block))}
             </span>{" "}
-            on {DEPLOYMENT_READ.date}. Before any publish, GateQuest will
-            compare them with the live deployment and stop if they differ.
+            on {DEPLOYMENT_READ.date}. Before every publish, GateQuest compares
+            them with the live deployment and stops if they differ, then checks
+            them again at the block the tape-out landed in.
           </li>
         </ul>
       </Section>
 
       <Section id="not-claimed">
         <ul className="max-w-measure list-disc space-y-3 pl-5 text-graphite marker:text-graphite">
+          {SEEDED_MISSIONS.length > 0 ? (
+            <li>
+              {SEEDED_MISSIONS.length === 1
+                ? "The parent circuit prepublished for the"
+                : "The parent circuits prepublished for the"}{" "}
+              {joinWords(SEEDED_MISSIONS.map((mission) => mission.title))}{" "}
+              {SEEDED_MISSIONS.length === 1 ? "mission was" : "missions were"}{" "}
+              taped out by the GateQuest team from{" "}
+              {seedAuthors.map((author, index) => (
+                <span key={author}>
+                  {index === 0 ? null : ", "}
+                  <HexValue
+                    value={author}
+                    label="address that prepublished them"
+                    copy={false}
+                  />
+                </span>
+              ))}
+              , not by learners. Each runs as a prepublished demo composition
+              only after GateQuest reads it back from X Layer and checks its REF
+              records.
+            </li>
+          ) : (
+            <li>GateQuest has not published a parent circuit yet.</li>
+          )}
           <li>
-            GateQuest has not published a parent circuit yet. Publishing from
-            your own wallet comes later, so no result on this site carries the
-            “Your published circuit on X Layer” label today.
+            A result is labelled “Your published circuit on X Layer” only for a
+            circuit you taped out from your own wallet, after X Layer evaluated
+            every row of it the same as your local preview.
           </li>
           <li>
             Composing circuits through REF on X Layer did not start here.

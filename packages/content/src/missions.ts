@@ -24,10 +24,14 @@ const OUTPUT_COLUMN: Readonly<Record<MissionId, number>> = {
   "loading-gate": 32,
   diverter: 37,
   press: 40,
+  "half-adder": 28,
 };
 
 /** The published AND module the press reuses. */
 const PRESS_AND = "and-gatesmith-1";
+/** The half adder's two bricks, by two different authors on two processors. */
+const ADDER_XOR = "xor-tapeout-1";
+const ADDER_AND = "and-gatesmith-1";
 
 function at(column: number, row: number): Point {
   return { x: column * GRID, y: row * GRID };
@@ -117,6 +121,25 @@ function pinRef(spec: string): PinRef {
   return { node: spec.slice(0, split), pin: spec.slice(split + 1) };
 }
 
+/**
+ * "the XOR that 0x571d…aF15 taped out on processor OnlyTestXLayer", from the pinned registry. It
+ * credits the address that taped the module out, never a person, and the address that owns it
+ * only when no TapedOut log was located.
+ */
+function credit(key: string): string {
+  const module = getModule(key);
+  const by =
+    module.author === null
+      ? `that ${shortAddress(module.currentOwner)} owns`
+      : `that ${shortAddress(module.author.address)} taped out`;
+  return `the ${module.label} ${by} on processor ${module.cpuName}`;
+}
+
+/** 0x571d447f4f24688eC35Ccf07f1D6993655F6aF15 reads 0x571d…aF15, as the app shows addresses. */
+function shortAddress(address: string): string {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
 function loadingGate(): Mission {
   const machine = MACHINES["loading-gate"];
   const starter = starterBoard("loading-gate", machine);
@@ -153,6 +176,7 @@ function loadingGate(): Mission {
     ),
     reference: { moduleKey: "and-gatesmith-1" },
     composition: null,
+    seeded: null,
   };
 }
 
@@ -201,6 +225,7 @@ function diverter(): Mission {
     ),
     reference: { moduleKey: "xor-tapeout-1" },
     composition: null,
+    seeded: null,
   };
 }
 
@@ -247,6 +272,55 @@ function press(): Mission {
     ),
     reference: null,
     composition: { moduleKeys: [PRESS_AND] },
+    seeded: { compositionKey: "press-interlock" },
+  };
+}
+
+function halfAdder(): Mission {
+  const machine = MACHINES["half-adder-board"];
+  const starter = starterBoard("half-adder", machine);
+  return {
+    id: "half-adder",
+    order: 4,
+    title: "Two authors, one adder",
+    summary: "Add two bits with modules that two other authors published.",
+    brief: `This board adds two bits. Sum shows the ones digit of A + B and Carry the twos digit, so 1 + 1 lights Carry alone. Your parts tray has no NAND gates, just two circuits already published on X Layer: ${credit(ADDER_XOR)}, and ${credit(ADDER_AND)}. Your adder becomes a parent that reuses both authors' work through REF.`,
+    machine: machine.id,
+    concepts: ["Half adder", "Sum and carry", "REF composition"],
+    expected: [
+      [0, 0],
+      [1, 0],
+      [1, 0],
+      [0, 1],
+    ],
+    palette: { nand: false, moduleKeys: [ADDER_XOR, ADDER_AND] },
+    starter,
+    lockedNodeIds: starter.nodes.map((node) => node.id),
+    hints: [
+      "Try all four combinations of A and B. Sum should light when exactly one input is 1, and Carry only when both are.",
+      "A + B is 0, 1 or 2. Sum is the ones digit of the answer and Carry the twos digit, so 2 is Carry on and Sum off.",
+      "Sum follows the diverter's rule and Carry the loading gate's. One input can feed both modules at once.",
+      "XOR(A, B) on Sum and AND(A, B) on Carry add the two bits: 1 + 1 gives Sum 0 and Carry 1.",
+    ],
+    solution: solutionBoard(
+      "half-adder",
+      starter,
+      [
+        curatedModule("module-1", ADDER_XOR, 16, 0),
+        curatedModule("module-2", ADDER_AND, 16, 8),
+      ],
+      wired(
+        ["in-0:out", "module-1:i0"],
+        ["in-1:out", "module-1:i1"],
+        ["in-0:out", "module-2:i0"],
+        ["in-1:out", "module-2:i1"],
+        ["module-1:o0", "out-0:in"],
+        ["module-2:o0", "out-1:in"],
+      ),
+    ),
+    reference: null,
+    composition: { moduleKeys: [ADDER_XOR, ADDER_AND] },
+    seeded: { compositionKey: "two-author-half-adder" },
   };
 }
 
@@ -255,4 +329,5 @@ export const MISSIONS: readonly Mission[] = deepFreeze([
   loadingGate(),
   diverter(),
   press(),
+  halfAdder(),
 ]);

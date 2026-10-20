@@ -25,23 +25,30 @@
  *      by bisecting nextId() on archive state down to a <= 100-block window and reading one
  *      eth_getLogs there. When no log is located the author stays null; an owner is never
  *      promoted to author.
- *   5. Re-reads the pinned block hash, then writes src/modules.generated.json and
- *      evidence/chain/curated-modules.json (every request with its calldata and raw result).
+ *   5. Re-reads the pinned block hash and checks the registry with curatedRegistrySchema, then writes
+ *      src/modules.generated.json and evidence/chain/curated-modules.json (every request with its
+ *      calldata and raw result).
  *   A failed check writes evidence/chain/curated-modules-failed-<time>.json instead, exits 1 and
  *   leaves the registry untouched.
  */
-import { mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  aggregate,
+  errorText,
+  evidenceJson,
+  formatJson,
+  pinBlock,
+  RpcClient,
+  readBlock,
+  readValue,
+  viem,
+  writeRepoFile,
+} from "./chain-rpc.mjs";
 import { registerWorkspaceTypeScript } from "./workspace-typescript.mjs";
 
 registerWorkspaceTypeScript();
 
 const tapeout = await import("@gatequest/tapeout");
-// @gatequest/content has no viem dependency of its own. Borrowing the copy @gatequest/tapeout pins
-// keeps every call encoded exactly as the app's reader encodes it.
-const viem = createRequire(import.meta.resolve("@gatequest/tapeout"))("viem");
+const { curatedRegistrySchema } = await import("../src/modules-schema.ts");
 
 const { X_LAYER, circuitsAbi, factoryAbi } = tapeout;
 
@@ -141,8 +148,6 @@ const CURATED = [
   },
 ].map((entry) => ({ ...entry, cpu: viem.getAddress(entry.cpu) }));
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO_DIR = path.resolve(HERE, "../../..");
 const SCRIPT_FILE = "packages/content/scripts/pin-modules.mjs";
 const REGISTRY_FILE = "packages/content/src/modules.generated.json";
 const EVIDENCE_FILE = "evidence/chain/curated-modules.json";
@@ -155,12 +160,6 @@ const PIN_BLOCK = process.env.PIN_BLOCK;
 
 /** Keeps the snapshot a few blocks behind the tip. */
 const CONFIRMATIONS = 10n;
-const MAX_ATTEMPTS = 6;
-const REQUEST_TIMEOUT_MS = 30_000;
-const REQUEST_GAP_MS = 150;
-const RETRY_HTTP_STATUS = new Set([429, 500, 502, 503, 504]);
-/** Rate-limit and request-limit codes some X Layer nodes answer with. */
-const RETRY_RPC_CODES = new Set([-32016, -32005]);
 /** Node's default user agent is refused by at least one public X Layer RPC (scan of 2026-10-18). */
 const USER_AGENT = "gatequest-pin-modules/1 (read-only)";
 /** eth_getLogs block-range cap of rpc.xlayer.tech and xlayerrpc.okx.com (measured 2026-10-18). */
@@ -168,7 +167,6 @@ const LOG_WINDOW = 100n;
 const CPU_AT_BATCH = 200;
 /** First block with code at the factory; verified with eth_getCode before it bounds a bisection. */
 const FACTORY_DEPLOY_BLOCK = 70_995_047n;
-const LINE_WIDTH = 80;
 
 const TWO_INPUT_FUNCTIONS = {
   "0001": "AND",
@@ -179,312 +177,8 @@ const TWO_INPUT_FUNCTIONS = {
   1001: "XNOR",
 };
 
-const multicall3Abi = viem.parseAbi([
-  "struct Call3 { address target; bool allowFailure; bytes callData; }",
-  "struct Result { bool success; bytes returnData; }",
-  "function aggregate3(Call3[] calls) payable returns (Result[] returnData)",
-  "function getBlockNumber() view returns (uint256 blockNumber)",
-]);
-
 const log = (message) => console.log(`[pin] ${message}`);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const refKey = (cpu, id) => `${cpu.toLowerCase()}#${id}`;
-
-class RpcError extends Error {
-  constructor(message, { transient = false, retryAfterMs, code } = {}) {
-    super(message);
-    this.name = "RpcError";
-    this.transient = transient;
-    this.retryAfterMs = retryAfterMs;
-    this.code = code;
-  }
-}
-
-/** A check that failed; the run is reported and nothing is written to the registry. */
-class PinError extends Error {
-  name = "PinError";
-}
-
-/**
- * Sequential JSON-RPC with pacing, exponential backoff on transient failures (HTTP 429/5xx,
- * JSON-RPC -32016/-32005, network errors) and a fallback endpoint. Every request is kept, with its
- * failures, for the evidence file.
- */
-class RpcClient {
-  requests = [];
-  #urls;
-  #checkedUrls = new Set();
-  #nextStart = 0;
-
-  constructor(urls) {
-    this.#urls = urls;
-  }
-
-  urlsUsed() {
-    return [
-      ...new Set(
-        this.requests.filter((entry) => entry.ok).map((entry) => entry.url),
-      ),
-    ];
-  }
-
-  async call(method, params, purpose) {
-    let lastError;
-    for (const url of this.#urls) {
-      try {
-        await this.#checkChain(url);
-        return await this.#send(url, method, params, purpose);
-      } catch (error) {
-        if (!(error instanceof RpcError) || !error.transient) throw error;
-        lastError = error;
-        log(`${new URL(url).host} keeps failing: ${error.message}`);
-      }
-    }
-    throw lastError;
-  }
-
-  async #checkChain(url) {
-    if (this.#checkedUrls.has(url)) return;
-    const { result } = await this.#send(url, "eth_chainId", [], "chain check");
-    const chainId = Number(BigInt(result));
-    if (chainId !== X_LAYER.chainId) {
-      throw new RpcError(
-        `${url} serves chain ${chainId}, not X Layer (${X_LAYER.chainId})`,
-      );
-    }
-    this.#checkedUrls.add(url);
-  }
-
-  async #send(url, method, params, purpose) {
-    const entry = {
-      seq: this.requests.length + 1,
-      url,
-      method,
-      params,
-      purpose,
-      attempts: 0,
-      failures: [],
-      ok: false,
-      latencyMs: null,
-      result: null,
-    };
-    this.requests.push(entry);
-    for (;;) {
-      entry.attempts += 1;
-      await this.#pace();
-      const started = performance.now();
-      try {
-        const result = await post(url, method, params);
-        entry.latencyMs = Math.round(performance.now() - started);
-        entry.ok = true;
-        entry.result = result;
-        return { result, seq: entry.seq };
-      } catch (error) {
-        const failure =
-          error instanceof RpcError ? error : new RpcError(String(error));
-        entry.failures.push({
-          attempt: entry.attempts,
-          error: failure.message,
-        });
-        if (!failure.transient || entry.attempts >= MAX_ATTEMPTS) throw failure;
-        const wait = failure.retryAfterMs ?? backoff(entry.attempts);
-        log(
-          `${method} via ${new URL(url).host}: ${failure.message}; retry ${entry.attempts} in ${wait} ms`,
-        );
-        await sleep(wait);
-      }
-    }
-  }
-
-  async #pace() {
-    const now = Date.now();
-    const start = Math.max(now, this.#nextStart);
-    this.#nextStart = start + REQUEST_GAP_MS;
-    if (start > now) await sleep(start - now);
-  }
-}
-
-async function post(url, method, params) {
-  let response;
-  let body;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "user-agent": USER_AGENT },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    body = await response.text();
-  } catch (error) {
-    throw new RpcError(`${method}: ${errorText(error)}`, { transient: true });
-  }
-  if (!response.ok) {
-    const retryAfter = Number(response.headers.get("retry-after"));
-    throw new RpcError(`${method}: HTTP ${response.status} ${snippet(body)}`, {
-      transient: RETRY_HTTP_STATUS.has(response.status),
-      retryAfterMs:
-        Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(retryAfter * 1000, 30_000)
-          : undefined,
-    });
-  }
-  let payload;
-  try {
-    payload = JSON.parse(body);
-  } catch {
-    // CDN error pages arrive with HTTP 200 now and then; they pass if asked again.
-    throw new RpcError(`${method}: not JSON: ${snippet(body)}`, {
-      transient: true,
-    });
-  }
-  if (payload?.error) {
-    const { code, message } = payload.error;
-    throw new RpcError(`${method}: ${message} (code ${code})`, {
-      transient:
-        RETRY_RPC_CODES.has(code) ||
-        /rate limit|too many requests/i.test(String(message)),
-      code,
-    });
-  }
-  if (
-    payload === null ||
-    typeof payload !== "object" ||
-    !("result" in payload)
-  ) {
-    throw new RpcError(`${method}: response has neither result nor error`, {
-      transient: true,
-    });
-  }
-  return payload.result;
-}
-
-function backoff(attempt) {
-  return (
-    Math.min(16_000, 500 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 250)
-  );
-}
-
-function snippet(body) {
-  const text = body.replace(/\s+/g, " ").trim();
-  return text.length > 160 ? `${text.slice(0, 160)}...` : text;
-}
-
-function errorText(error) {
-  if (!(error instanceof Error)) return String(error);
-  return error.cause instanceof Error
-    ? `${error.message} (${error.cause.message})`
-    : error.message;
-}
-
-/** One aggregate3 eth_call at `block`. Calls may fail individually (allowFailure); callers check. */
-async function aggregate(rpc, block, calls, purpose) {
-  const encoded = [
-    {
-      label: "block",
-      target: X_LAYER.multicall3,
-      abi: multicall3Abi,
-      functionName: "getBlockNumber",
-    },
-    ...calls,
-  ].map((call) => ({
-    ...call,
-    callData: viem.encodeFunctionData({
-      abi: call.abi,
-      functionName: call.functionName,
-      args: call.args,
-    }),
-  }));
-  const data = viem.encodeFunctionData({
-    abi: multicall3Abi,
-    functionName: "aggregate3",
-    args: [
-      encoded.map(({ target, callData }) => ({
-        target,
-        allowFailure: true,
-        callData,
-      })),
-    ],
-  });
-  const { result, seq } = await rpc.call(
-    "eth_call",
-    [{ to: X_LAYER.multicall3, data }, viem.toHex(block)],
-    purpose,
-  );
-  const results = viem.decodeFunctionResult({
-    abi: multicall3Abi,
-    functionName: "aggregate3",
-    data: result,
-  });
-  if (results.length !== encoded.length) {
-    throw new PinError(
-      `aggregate3 returned ${results.length} results for ${encoded.length} calls`,
-    );
-  }
-  const reads = encoded.map((call, i) => {
-    const { success, returnData } = results[i];
-    return {
-      label: call.label,
-      request: seq,
-      target: call.target,
-      call: `${call.functionName}(${(call.args ?? []).map(String).join(", ")})`,
-      calldata: call.callData,
-      success,
-      returnData,
-      value:
-        success && returnData !== "0x"
-          ? viem.decodeFunctionResult({
-              abi: call.abi,
-              functionName: call.functionName,
-              data: returnData,
-            })
-          : undefined,
-    };
-  });
-  const [blockRead, ...rest] = reads;
-  if (readValue(blockRead) !== block) {
-    throw new PinError(
-      `the node ran request ${seq} at block ${blockRead.value}, not at the pinned block ${block}`,
-    );
-  }
-  return rest;
-}
-
-function readValue(read) {
-  if (!read.success || read.value === undefined) {
-    throw new PinError(
-      `${read.call} on ${read.target} failed at the pinned block (return data ${read.returnData})`,
-    );
-  }
-  return read.value;
-}
-
-async function pinBlock(rpc) {
-  const head = BigInt(
-    (await rpc.call("eth_blockNumber", [], "chain head")).result,
-  );
-  const number =
-    PIN_BLOCK === undefined ? head - CONFIRMATIONS : BigInt(PIN_BLOCK);
-  if (number < 1n || number > head) {
-    throw new PinError(`cannot pin block ${number}; the head is ${head}`);
-  }
-  const block = await readBlock(rpc, number, "pinned block");
-  return { number, head, ...block };
-}
-
-async function readBlock(rpc, number, purpose) {
-  const { result } = await rpc.call(
-    "eth_getBlockByNumber",
-    [viem.toHex(number), false],
-    purpose,
-  );
-  if (result === null || BigInt(result.number) !== number) {
-    throw new PinError(`block ${number} is not available`);
-  }
-  return {
-    hash: result.hash,
-    timestamp: new Date(Number(BigInt(result.timestamp)) * 1000).toISOString(),
-  };
-}
 
 /** Processor names, ids, registration, and every curated circuit's views, in one bundle. */
 async function readViews(rpc, block) {
@@ -529,6 +223,7 @@ async function readViews(rpc, block) {
   ];
   const reads = await aggregate(
     rpc,
+    X_LAYER.multicall3,
     block,
     calls,
     "processor and circuit views",
@@ -557,6 +252,7 @@ async function readProcessorIndexes(rpc, block, cpuCount) {
     reads.push(
       ...(await aggregate(
         rpc,
+        X_LAYER.multicall3,
         block,
         calls,
         `factory.cpuAt(${start}..${end - 1n})`,
@@ -585,7 +281,13 @@ async function readEvalRows(rpc, block, circuits) {
       };
     }),
   );
-  const reads = await aggregate(rpc, block, calls, "eval on every input row");
+  const reads = await aggregate(
+    rpc,
+    X_LAYER.multicall3,
+    block,
+    calls,
+    "eval on every input row",
+  );
   return reads.map((read, i) => ({
     ...calls[i].row,
     key: calls[i].label.split(":")[1],
@@ -969,7 +671,10 @@ function checkCircuit(
 }
 
 async function run(rpc, evidence) {
-  const pin = await pinBlock(rpc);
+  const pin = await pinBlock(rpc, {
+    confirmations: CONFIRMATIONS,
+    block: PIN_BLOCK,
+  });
   evidence.pinnedBlock = {
     number: pin.number,
     hash: pin.hash,
@@ -1032,7 +737,7 @@ async function run(rpc, evidence) {
   }
   evidence.modules = modules.map((module) => module.evidence);
 
-  return {
+  const registry = {
     format: "gatequest-curated-modules/1",
     generatedBy: SCRIPT_FILE,
     statement: `Read from X Layer mainnet (chain ${X_LAYER.chainId}) at block ${pin.number} by ${SCRIPT_FILE}. Truth tables are eval() results for every input row and matched the local TAP-02 evaluator. The netlist, circuitInfo, cpuName and currentOwner fields are the processors' own views at that block, and author comes from each circuit's TapedOut log (null where no log was located). Keys, labels and categories are editorial.`,
@@ -1044,67 +749,27 @@ async function run(rpc, evidence) {
     evidence: EVIDENCE_FILE,
     modules: modules.map((module) => module.record),
   };
-}
-
-/** Mirrors Biome's JSON style (objects expanded, arrays inline when they fit) so `biome check` passes as written. */
-function formatJson(value) {
-  return `${formatValue(value, 0, 0, 0)}\n`;
-}
-
-function formatValue(value, depth, prefixWidth, suffixWidth) {
-  const indent = "  ".repeat(depth);
-  const inner = "  ".repeat(depth + 1);
-  if (Array.isArray(value)) {
-    if (value.length === 0) return "[]";
-    const flat = value.every(
-      (item) =>
-        item === null || typeof item !== "object" || Array.isArray(item),
-    )
-      ? inline(value)
-      : undefined;
-    if (
-      flat !== undefined &&
-      prefixWidth + flat.length + suffixWidth <= LINE_WIDTH
-    ) {
-      return flat;
-    }
-    const items = value.map(
-      (item, i) =>
-        `${inner}${formatValue(item, depth + 1, inner.length, i < value.length - 1 ? 1 : 0)}`,
+  // The app loads the registry without parsing it, so this is the last check before it ships.
+  const checked = curatedRegistrySchema.safeParse(registry);
+  if (!checked.success) {
+    evidence.problems.push(
+      ...checked.error.issues.map(
+        (issue) =>
+          `the registry does not match curatedRegistrySchema at ${issue.path.join(".") || "its top level"}: ${issue.message}`,
+      ),
     );
-    return `[\n${items.join(",\n")}\n${indent}]`;
   }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value);
-    if (entries.length === 0) return "{}";
-    const lines = entries.map(([key, item], i) => {
-      const prefix = `${inner}${JSON.stringify(key)}: `;
-      return `${prefix}${formatValue(item, depth + 1, prefix.length, i < entries.length - 1 ? 1 : 0)}`;
-    });
-    return `{\n${lines.join(",\n")}\n${indent}}`;
-  }
-  return JSON.stringify(value);
-}
-
-function inline(value) {
-  if (!Array.isArray(value)) return JSON.stringify(value);
-  return `[${value.map(inline).join(", ")}]`;
-}
-
-function evidenceJson(value) {
-  return `${JSON.stringify(value, (_, item) => (typeof item === "bigint" ? item.toString() : item), 2)}\n`;
-}
-
-async function writeRepoFile(relative, text) {
-  const file = path.join(REPO_DIR, relative);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, text);
-  return relative;
+  return registry;
 }
 
 async function main() {
   const startedAt = new Date().toISOString();
-  const rpc = new RpcClient([...new Set([PRIMARY_RPC, FALLBACK_RPC])]);
+  const rpc = new RpcClient({
+    urls: [...new Set([PRIMARY_RPC, FALLBACK_RPC])],
+    chainId: X_LAYER.chainId,
+    userAgent: USER_AGENT,
+    log,
+  });
   const evidence = {
     format: "gatequest-chain-evidence/1",
     subject: "Curated module registry of @gatequest/content",

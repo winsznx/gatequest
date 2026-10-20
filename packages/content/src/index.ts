@@ -1,9 +1,15 @@
+export {
+  findSeededComposition,
+  GATEQUEST_PROCESSOR,
+  GATEQUEST_PROCESSOR_NAME,
+  GATEQUEST_PROCESSOR_SYMBOL,
+  SEEDED_COMPOSITIONS,
+} from "./gatequest";
 export { MACHINES, signalBoard } from "./machines";
 export { MISSIONS } from "./missions";
 export {
   CURATED_MODULES,
   CURATED_REGISTRY,
-  curatedRegistrySchema,
   getModule,
   resolveCuratedCircuit,
   toModuleBinding,
@@ -13,6 +19,8 @@ export type {
   CuratedModuleCategory,
   CuratedModuleFunction,
   CuratedRegistry,
+  GateQuestProcessor,
+  GateQuestSeeds,
   MachineDefinition,
   MachineId,
   MachineInput,
@@ -22,4 +30,7 @@ export type {
   ModuleAuthor,
   ModuleRef,
   OutputPhrases,
+  SeededComposition,
+  SeededCompositionKey,
+  SeededCompositionRef,
 } from "./types";

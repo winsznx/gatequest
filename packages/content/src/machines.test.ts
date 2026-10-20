@@ -82,6 +82,57 @@ describe("MACHINES", () => {
     });
   });
 
+  it("defines the adder board's two bits and its sum and carry lamps", () => {
+    // #when
+    const machine = MACHINES["half-adder-board"];
+
+    // #then
+    expect(machine).toEqual({
+      id: "half-adder-board",
+      title: "Adder board",
+      inputs: [
+        { name: "a", label: "A" },
+        { name: "b", label: "B" },
+      ],
+      outputs: [
+        {
+          name: "sum",
+          label: "Sum",
+          phrases: {
+            on: "sum lamp on",
+            off: "sum lamp off",
+            floating: "sum lamp has no signal",
+          },
+          place: 1,
+        },
+        {
+          name: "carry",
+          label: "Carry",
+          phrases: {
+            on: "carry lamp on",
+            off: "carry lamp off",
+            floating: "carry lamp has no signal",
+          },
+          place: 2,
+        },
+      ],
+    });
+  });
+
+  it("gives the adder board a two-switch, two-lamp signal board's ports", () => {
+    // #given
+    const board = signalBoard(2, 2);
+
+    // #when
+    const adder = MACHINES["half-adder-board"];
+
+    // #then
+    expect([adder.inputs.length, adder.outputs.length]).toEqual([
+      board.inputs.length,
+      board.outputs.length,
+    ]);
+  });
+
   it("keys every machine by its own id", () => {
     // #when
     const mismatched = Object.entries(MACHINES).filter(

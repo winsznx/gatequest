@@ -13,13 +13,14 @@ const SCENES: Record<MachineId, (props: MachineSceneProps) => ReactElement> = {
   diverter: DiverterScene,
   press: PressScene,
   "signal-board": SignalBoardScene,
+  "half-adder-board": SignalBoardScene,
 };
 
 export interface WorkshopSceneProps extends MachineSceneProps {
   machine: MachineId;
 }
 
-/** The machine a workshop drives: one of the three mission machines, or the signal board. */
+/** The machine a workshop drives: a mission machine, or the signal board. */
 export function WorkshopScene({
   machine,
   ...props

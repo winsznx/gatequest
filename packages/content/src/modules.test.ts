@@ -13,12 +13,12 @@ import { bytesToHex, hexToBytes } from "./hex";
 import {
   CURATED_MODULES,
   CURATED_REGISTRY,
-  curatedRegistrySchema,
   getModule,
   resolveCuratedCircuit,
   toModuleBinding,
 } from "./modules";
 import raw from "./modules.generated.json" with { type: "json" };
+import { curatedRegistrySchema } from "./modules-schema";
 import type { CuratedModule, CuratedModuleFunction } from "./types";
 
 type Oracle = (inputs: readonly Bit[]) => Bit[];
@@ -126,6 +126,14 @@ describe("curated registry", () => {
 
     // #then
     expect(result.success).toBe(true);
+  });
+
+  it("serves the generated file as it is, since the app loads it without parsing", () => {
+    // #when
+    const parsed = curatedRegistrySchema.parse(raw);
+
+    // #then
+    expect(CURATED_REGISTRY).toEqual(parsed);
   });
 
   it("rejects a module whose truth table misses a row", () => {

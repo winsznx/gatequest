@@ -65,7 +65,11 @@ export function HexValue({
           {shown}
         </span>
       )}
-      {copy ? <CopyButton value={value} label={label} /> : null}
+      {/* The negative margin keeps the button from growing the line it sits in, so rows of
+          values line up whether or not they can be copied. */}
+      {copy ? (
+        <CopyButton value={value} label={label} className="-my-1.5" />
+      ) : null}
     </span>
   );
 }

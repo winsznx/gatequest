@@ -8,7 +8,7 @@ import {
 } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { circuitsAbi, factoryAbi, X_LAYER } from "./chain";
-import { createTapeoutReader } from "./client";
+import { createTapeoutReader, endpointsNetwork } from "./client";
 import { encodeNetlist } from "./codec";
 import { explainChainError } from "./errors";
 import { circuitStats } from "./evaluate";
@@ -159,6 +159,15 @@ class FakeChain {
       return { result: "0x" };
     }
     const decoded = decodeFunctionData({ abi: circuitsAbi, data });
+    if (decoded.functionName === "name") {
+      return {
+        result: encodeFunctionResult({
+          abi: circuitsAbi,
+          functionName: "name",
+          result: target === CPU0.toLowerCase() ? "OnlyTestXLayer" : "Other",
+        }),
+      };
+    }
     if (decoded.functionName === "TAPEOUT_FEE") {
       return {
         result: encodeFunctionResult({
@@ -415,7 +424,9 @@ describe("evaluateMany", () => {
     const results = await reader.evaluateMany(XOR_1, ALL_ROWS);
     // #then
     expect(
-      results.map(({ startedAt, completedAt, latencyMs, ...rest }) => rest),
+      results.map(
+        ({ startedAt, completedAt, latencyMs, attempts, ...rest }) => rest,
+      ),
     ).toEqual(
       ALL_ROWS.map((inputs, index) => {
         const packedInput = bytesToHex(new Uint8Array([index]));
@@ -1129,6 +1140,15 @@ describe("local endpoints", () => {
     // #then
     expect(result.network).toBe("x-layer");
   });
+
+  it("names the network endpoints read through before any read, the way a session marks results", () => {
+    // #given
+    const lists = [[RPC_URL], [RPC_URL, FORK_URL], [...X_LAYER.rpcUrls]];
+    // #when
+    const networks = lists.map(endpointsNetwork);
+    // #then
+    expect(networks).toEqual(["x-layer", "local-fork", "x-layer"]);
+  });
 });
 
 describe("reads", () => {
@@ -1363,6 +1383,368 @@ describe("loadClosure", () => {
       return args[0].toLowerCase();
     });
     expect(asked).toEqual([CPU0.toLowerCase(), OTHER_CPU.toLowerCase()]);
+  });
+});
+
+describe("reads that take a signal", () => {
+  it.each([
+    [
+      "getCircuitInfo",
+      (signal: AbortSignal) =>
+        createTapeoutReader({ rpcUrl: RPC_URL }).getCircuitInfo(XOR_1, {
+          signal,
+        }),
+    ],
+    [
+      "getNetlist",
+      (signal: AbortSignal) =>
+        createTapeoutReader({ rpcUrl: RPC_URL }).getNetlist(XOR_1, { signal }),
+    ],
+    [
+      "getOwner",
+      (signal: AbortSignal) =>
+        createTapeoutReader({ rpcUrl: RPC_URL }).getOwner(XOR_1, { signal }),
+    ],
+    [
+      "isRegisteredCpu",
+      (signal: AbortSignal) =>
+        createTapeoutReader({ rpcUrl: RPC_URL }).isRegisteredCpu(CPU0, {
+          signal,
+        }),
+    ],
+    [
+      "getProcessorName",
+      (signal: AbortSignal) =>
+        createTapeoutReader({ rpcUrl: RPC_URL }).getProcessorName(CPU0, {
+          signal,
+        }),
+    ],
+  ] as const)("%s sends nothing once its signal has fired", async (_name, read) => {
+    // #given / #when
+    const error = await rejection(read(AbortSignal.abort()));
+    // #then
+    expect({ error, requests: chain.requests.length }).toMatchObject({
+      error: { code: "ABORTED" },
+      requests: 0,
+    });
+  });
+
+  it("stops a read in flight when its signal fires", async () => {
+    // #given an endpoint that never answers, and a read waiting on it
+    vi.stubGlobal(
+      "fetch",
+      (_input: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(init.signal?.reason),
+            { once: true },
+          );
+        }),
+    );
+    const controller = new AbortController();
+    const pending = rejection(
+      createTapeoutReader({ rpcUrl: RPC_URL }).getCircuitInfo(XOR_1, {
+        signal: controller.signal,
+      }),
+    );
+    // #when
+    controller.abort();
+    // #then
+    expect(await pending).toMatchObject({ code: "ABORTED" });
+  });
+
+  it("gives each read its own timeout", async () => {
+    // #given an endpoint that never answers
+    vi.stubGlobal(
+      "fetch",
+      (_input: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(init.signal?.reason),
+            { once: true },
+          );
+        }),
+    );
+    // #when
+    const error = await rejection(
+      createTapeoutReader({ rpcUrl: RPC_URL }).getOwner(XOR_1, {
+        timeoutMs: 20,
+      }),
+    );
+    // #then
+    expect(error).toMatchObject({ code: "RPC_TIMEOUT" });
+  });
+});
+
+describe("the eth_chainId check", () => {
+  it("is sent once for reads that start together on a fresh reader", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    await Promise.all([
+      reader.isRegisteredCpu(CPU0),
+      reader.getCircuitInfo(XOR_1),
+      reader.getOwner(XOR_1),
+      reader.evaluate(XOR_1, [1, 0], { nOut: 1 }),
+    ]);
+    // #then
+    expect(chain.requestsFor("eth_chainId")).toHaveLength(1);
+  });
+
+  it("keeps going for the reads still waiting when one of them is cancelled", async () => {
+    // #given an eth_chainId answer held back until both reads wait for it
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const body: unknown = JSON.parse(String(init?.body));
+        if (isRequest(body) && body.method === "eth_chainId") await held;
+        return chain.fetch(input, init);
+      },
+    );
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    const controller = new AbortController();
+    const cancelled = rejection(
+      reader.getCircuitInfo(XOR_1, { signal: controller.signal }),
+    );
+    const kept = reader.getOwner(XOR_1);
+    // #when
+    controller.abort();
+    release();
+    // #then
+    expect({
+      cancelled: await cancelled,
+      kept: await kept,
+      chainChecks: chain.requestsFor("eth_chainId").length,
+    }).toMatchObject({
+      cancelled: { code: "ABORTED" },
+      kept: "0x571d447f4f24688eC35Ccf07f1D6993655F6aF15",
+      chainChecks: 1,
+    });
+  });
+
+  it("is sent again by the next read after a check that got no answer", async () => {
+    // #given an endpoint that cannot be reached for the first eth_chainId
+    let chainIdCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const body: unknown = JSON.parse(String(init?.body));
+        if (isRequest(body) && body.method === "eth_chainId") {
+          chainIdCalls += 1;
+          if (chainIdCalls === 1) throw new TypeError("fetch failed");
+        }
+        return chain.fetch(input, init);
+      },
+    );
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    const first = await rejection(reader.getBlockNumber());
+    // #when
+    const block = await reader.getBlockNumber();
+    // #then
+    expect({ first, block, chainIdCalls }).toMatchObject({
+      first: { code: "RPC_UNAVAILABLE" },
+      block: BLOCK,
+      chainIdCalls: 2,
+    });
+  });
+});
+
+describe("getProcessorName", () => {
+  it("reads name() once per processor", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const names = [
+      await reader.getProcessorName(CPU0),
+      await reader.getProcessorName(CPU0),
+    ];
+    // #then
+    expect({ names, reads: callsTo(CPU0).length }).toEqual({
+      names: ["OnlyTestXLayer", "OnlyTestXLayer"],
+      reads: 1,
+    });
+  });
+
+  it("reports an address without a processor as CIRCUIT_NOT_FOUND", async () => {
+    // #given / #when
+    const error = await rejection(
+      createTapeoutReader({ rpcUrl: RPC_URL }).getProcessorName(NOT_A_CONTRACT),
+    );
+    // #then
+    expect(error).toMatchObject({ code: "CIRCUIT_NOT_FOUND" });
+  });
+});
+
+describe("attempts on a ChainEvaluation", () => {
+  const DOWN_URL = "https://down.example.test";
+
+  it("lists the one attempt that answered", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 0], { nOut: 1 });
+    // #then
+    expect(result.attempts).toEqual([
+      { url: RPC_URL, outcome: "answered", ms: expect.any(Number) },
+    ]);
+  });
+
+  it("lists an endpoint that could not be reached before the one that answered", async () => {
+    // #given
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | URL | Request, init?: RequestInit) => {
+        if (String(input) === DOWN_URL) throw new TypeError("fetch failed");
+        return chain.fetch(input, init);
+      },
+    );
+    const reader = createTapeoutReader({ rpcUrls: [DOWN_URL, RPC_URL] });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 0], { nOut: 1 });
+    // #then
+    expect(
+      result.attempts?.map(({ url, outcome }) => ({ url, outcome })),
+    ).toEqual([
+      { url: DOWN_URL, outcome: "unavailable" },
+      { url: RPC_URL, outcome: "answered" },
+    ]);
+  });
+
+  it("times each attempt on its own, a timed-out one included", async () => {
+    // #given a first endpoint that never answers
+    vi.stubGlobal(
+      "fetch",
+      (input: string | URL | Request, init?: RequestInit) =>
+        String(input) === DOWN_URL
+          ? new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener(
+                "abort",
+                () => reject(init.signal?.reason),
+                { once: true },
+              );
+            })
+          : chain.fetch(input, init),
+    );
+    const reader = createTapeoutReader({
+      rpcUrls: [DOWN_URL, RPC_URL],
+      timeoutMs: 50,
+    });
+    // #when
+    const result = await reader.evaluate(XOR_1, [0, 1], { nOut: 1 });
+    // #then
+    const [timedOut, answered] = result.attempts ?? [];
+    expect({
+      outcomes: result.attempts?.map(({ outcome }) => outcome),
+      waitedForTimeout: (timedOut?.ms ?? 0) >= 40,
+      answeredAfter: answered !== undefined && answered.ms >= 0,
+    }).toEqual({
+      outcomes: ["timeout", "answered"],
+      waitedForTimeout: true,
+      answeredAfter: true,
+    });
+  });
+
+  it("lists an overloaded attempt that was asked again", async () => {
+    // #given an endpoint answering 503 to the first aggregate3 call
+    let aggregates = 0;
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const body: unknown = JSON.parse(String(init?.body));
+        if (isRequest(body) && body.method === "eth_call") {
+          aggregates += 1;
+          if (aggregates === 1) {
+            return new Response("503 Service Unavailable", { status: 503 });
+          }
+        }
+        return chain.fetch(input, init);
+      },
+    );
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 1], { nOut: 1 });
+    // #then
+    expect(result.attempts?.map(({ outcome }) => outcome)).toEqual([
+      "overloaded",
+      "answered",
+    ]);
+  });
+
+  it("shares one list among the rows of one read, one attempt per aggregate3 call", async () => {
+    // #given 70 rows, which take three aggregate3 calls
+    const { rows } = cyclingRows(70);
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const results = await reader.evaluateMany(XOR_1, rows, { nOut: 1 });
+    // #then
+    expect({
+      lists: new Set(results.map((result) => result.attempts)).size,
+      outcomes: results[0]?.attempts?.map(({ outcome }) => outcome),
+    }).toEqual({ lists: 1, outcomes: ["answered", "answered", "answered"] });
+  });
+
+  it("leaves the circuitInfo read out of the list", async () => {
+    // #given a reader that has to read circuitInfo for the output count
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 0]);
+    // #then
+    expect({
+      ethCalls: chain.requestsFor("eth_call").length,
+      attempts: result.attempts?.length,
+    }).toEqual({ ethCalls: 2, attempts: 1 });
+  });
+});
+
+describe("failures on a local fork", () => {
+  const FORK_URL = "http://127.0.0.1:8545";
+
+  it("are marked as the fork's, so their copy names the fork instead of X Layer", async () => {
+    // #given
+    const reader = createTapeoutReader({
+      rpcUrl: FORK_URL,
+      allowLocalFork: true,
+    });
+    // #when
+    const error = await rejection(
+      reader.getCircuitInfo({ cpu: CPU0, id: 404n }),
+    );
+    // #then
+    expect({
+      network:
+        error instanceof Error && "network" in error
+          ? error.network
+          : undefined,
+      explanation: explainChainError(error),
+    }).toEqual({
+      network: "local-fork",
+      explanation: {
+        code: "CIRCUIT_NOT_FOUND",
+        message:
+          "That circuit is not available on the local fork. Check the processor address and circuit id.",
+        retryable: false,
+      },
+    });
+  });
+
+  it("are marked as X Layer's when they come from X Layer", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const error = await rejection(
+      reader.getCircuitInfo({ cpu: CPU0, id: 404n }),
+    );
+    // #then
+    expect(error).toMatchObject({
+      code: "CIRCUIT_NOT_FOUND",
+      network: "x-layer",
+    });
   });
 });
 

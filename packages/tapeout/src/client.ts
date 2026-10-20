@@ -1,7 +1,7 @@
 import { decodeFunctionResult, encodeFunctionData, hexToBytes } from "viem";
 import { circuitsAbi, factoryAbi, X_LAYER } from "./chain";
 import { decodeNetlist } from "./codec";
-import { TapeoutChainError } from "./errors";
+import { onNetwork, TapeoutChainError } from "./errors";
 import { MAX_PINS } from "./limits";
 import { isLocalHostname } from "./local-network";
 import { packBits, unpackBits } from "./packing";
@@ -23,19 +23,30 @@ import type {
   Hex,
   Netlist,
   ResolvedCircuit,
+  RpcAttempt,
 } from "./types";
 
-export interface EvaluateOptions {
+/** What every read takes. */
+export interface ReadOptions {
+  /** Cancels the read; it then rejects with ABORTED. */
+  signal?: AbortSignal;
+  /** Timeout of each request attempt, in milliseconds; defaults to the reader's. */
+  timeoutMs?: number;
+}
+
+export interface EvaluateOptions extends ReadOptions {
   /** Output count. When omitted it is read with circuitInfo once per circuit and cached. */
   nOut?: number;
-  signal?: AbortSignal;
-  /** Timeout of each request attempt; defaults to the reader's. */
-  timeoutMs?: number;
   /**
    * Runs every eval at this block instead of the latest one, so a reader can look at the block a
    * transaction landed in. A node that does not have the block yet refuses the read.
    */
   blockNumber?: bigint;
+}
+
+export interface LoadClosureOptions extends ReadOptions {
+  /** Most circuits to load, the root included. Defaults to 64. */
+  maxCircuits?: number;
 }
 
 export interface TapeoutReaderOptions {
@@ -64,15 +75,27 @@ export interface CircuitClosure {
 
 /**
  * Read-only access to TapeOut on X Layer. Each read goes to the first endpoint that answers, and
- * nothing an endpoint returns is used before its eth_chainId has been checked to be 196.
+ * nothing an endpoint returns is used before its eth_chainId has been checked to be 196. A reader
+ * checks each endpoint once: reads that start while the check is in flight wait for that one, and
+ * it is cancelled only when every read waiting for it is. Every TapeoutChainError a reader rejects
+ * with carries its network, so explainChainError names a local fork instead of X Layer.
  */
 export interface TapeoutReader {
-  getBlockNumber(): Promise<bigint>;
-  getCircuitInfo(ref: CircuitRef): Promise<CircuitInfo>;
-  getNetlist(ref: CircuitRef): Promise<Netlist>;
-  getOwner(ref: CircuitRef): Promise<Address>;
-  isRegisteredCpu(cpu: Address): Promise<boolean>;
-  getTapeoutFee(cpu: Address): Promise<bigint>;
+  getBlockNumber(options?: ReadOptions): Promise<bigint>;
+  /** circuitInfo, read once per circuit and cached. */
+  getCircuitInfo(ref: CircuitRef, options?: ReadOptions): Promise<CircuitInfo>;
+  /** The netlist decoded with circuitInfo's pin counts, read once per circuit and cached. */
+  getNetlist(ref: CircuitRef, options?: ReadOptions): Promise<Netlist>;
+  getOwner(ref: CircuitRef, options?: ReadOptions): Promise<Address>;
+  /** factory.isCPU, asked once per processor and cached. */
+  isRegisteredCpu(cpu: Address, options?: ReadOptions): Promise<boolean>;
+  getTapeoutFee(cpu: Address, options?: ReadOptions): Promise<bigint>;
+  /**
+   * name() of a processor, read once per processor and cached. Names are free text that anyone can
+   * copy, so identify a processor by its address. This does not ask the factory whether cpu is
+   * registered; isRegisteredCpu does.
+   */
+  getProcessorName(cpu: Address, options?: ReadOptions): Promise<string>;
   /** One `eval` bundled with getBlockNumber() through Multicall3, so the block is exact. */
   evaluate(
     ref: CircuitRef,
@@ -97,7 +120,7 @@ export interface TapeoutReader {
    */
   loadClosure(
     ref: CircuitRef,
-    options?: { maxCircuits?: number },
+    options?: LoadClosureOptions,
   ): Promise<CircuitClosure>;
 }
 
@@ -210,8 +233,17 @@ export interface ChainSession {
   request(
     method: ReadMethod,
     params: readonly unknown[],
-    options?: { signal?: AbortSignal; timeoutMs?: number },
+    options?: ReadOptions,
   ): Promise<unknown>;
+}
+
+/** An endpoint's eth_chainId check while it is in flight, shared by every read that needs it. */
+interface ChainCheck {
+  done: Promise<void>;
+  /** Reads waiting for it that have not been cancelled. */
+  waiting: number;
+  /** Stops it once every read waiting for it has been cancelled. */
+  cancel: AbortController;
 }
 
 export function createTapeoutReader(
@@ -224,20 +256,18 @@ export function createChainSession(
   options: ChainSessionOptions = {},
 ): ChainSession {
   const rpcUrls = endpointUrls(options);
-  const network: ChainNetwork = rpcUrls.some(isLocalEndpoint)
-    ? "local-fork"
-    : "x-layer";
+  const network = endpointsNetwork(rpcUrls);
   const defaultTimeoutMs = options.timeoutMs ?? DEFAULT_RPC_TIMEOUT_MS;
   assertTimeout(defaultTimeoutMs);
 
   const verifiedUrls = new Set<string>();
+  const chainChecks = new Map<string, ChainCheck>();
   const circuitInfoCache = new Map<string, CircuitInfo>();
   const netlistCache = new Map<string, Netlist>();
   const registrationCache = new Map<string, boolean>();
+  const processorNameCache = new Map<string, string>();
 
-  const callOptions = (
-    overrides: { signal?: AbortSignal; timeoutMs?: number } = {},
-  ): RpcCallOptions => {
+  const callOptions = (overrides: ReadOptions = {}): RpcCallOptions => {
     const timeoutMs = overrides.timeoutMs ?? defaultTimeoutMs;
     assertTimeout(timeoutMs);
     return {
@@ -246,18 +276,86 @@ export function createChainSession(
     };
   };
 
-  const ensureChain = async ({ url, call }: Endpoint): Promise<void> => {
-    if (verifiedUrls.has(url)) return;
-    const chainId = Number(
-      quantity(await rpcRequest(url, "eth_chainId", [], call), "eth_chainId"),
-    );
-    if (chainId !== X_LAYER.chainId) {
-      throw new TapeoutChainError(
-        "WRONG_CHAIN",
-        `${url} serves chain ${chainId}, not ${X_LAYER.name} (${X_LAYER.chainId}); its results are refused`,
+  /** Every TapeoutChainError leaving the session names the network, so its copy can too. */
+  const marked = <T>(read: Promise<T>): Promise<T> =>
+    read.catch((error: unknown) => {
+      throw onNetwork(error, network);
+    });
+
+  const startChainCheck = (url: string, timeoutMs: number): ChainCheck => {
+    const cancel = new AbortController();
+    const done = rpcRequest(url, "eth_chainId", [], {
+      signal: eitherSignal(options.signal, cancel.signal),
+      timeoutMs,
+    }).then((answer) => {
+      const chainId = Number(quantity(answer, "eth_chainId"));
+      if (chainId !== X_LAYER.chainId) {
+        throw new TapeoutChainError(
+          "WRONG_CHAIN",
+          `${url} serves chain ${chainId}, not ${X_LAYER.name} (${X_LAYER.chainId}); its results are refused`,
+        );
+      }
+      verifiedUrls.add(url);
+    });
+    const check: ChainCheck = { done, waiting: 0, cancel };
+    const settled = (): void => {
+      if (chainChecks.get(url) === check) chainChecks.delete(url);
+    };
+    // A failed check is forgotten, so the next read asks again; its own waiters see the failure.
+    done.then(settled, settled);
+    chainChecks.set(url, check);
+    return check;
+  };
+
+  /**
+   * Resolves once the endpoint is known to serve chain 196. Reads share one check per endpoint
+   * while it is in flight; a read that is cancelled stops waiting for it, and the check stops
+   * when no read is left waiting.
+   */
+  const ensureChain = ({ url, call }: Endpoint): Promise<void> => {
+    if (verifiedUrls.has(url)) return Promise.resolve();
+    const { signal } = call;
+    if (signal?.aborted) {
+      return Promise.reject(
+        new TapeoutChainError(
+          "ABORTED",
+          "eth_chainId was cancelled before it was sent",
+          { cause: signal.reason },
+        ),
       );
     }
-    verifiedUrls.add(url);
+    const check = chainChecks.get(url) ?? startChainCheck(url, call.timeoutMs);
+    // A read without a signal cannot be cancelled, so it keeps the check running until it settles.
+    check.waiting += 1;
+    if (signal === undefined) return check.done;
+    return new Promise<void>((resolve, reject) => {
+      const stopWaiting = (): void => {
+        signal.removeEventListener("abort", onAbort);
+      };
+      const onAbort = (): void => {
+        check.waiting -= 1;
+        if (check.waiting === 0 && chainChecks.get(url) === check) {
+          chainChecks.delete(url);
+          check.cancel.abort(signal.reason);
+        }
+        reject(
+          new TapeoutChainError("ABORTED", "eth_chainId was cancelled", {
+            cause: signal.reason,
+          }),
+        );
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      check.done.then(
+        () => {
+          stopWaiting();
+          resolve();
+        },
+        (error: unknown) => {
+          stopWaiting();
+          reject(error);
+        },
+      );
+    });
   };
 
   /**
@@ -439,6 +537,32 @@ export function createChainSession(
     return registered;
   };
 
+  /** name() of a processor, read once per processor per reader. */
+  const getProcessorName = async (
+    cpu: Address,
+    call: RpcCallOptions,
+  ): Promise<string> => {
+    const key = cpu.toLowerCase();
+    const cached = processorNameCache.get(key);
+    if (cached !== undefined) return cached;
+    const name = await withEndpoint(call, async (endpoint) => {
+      const data = encodeFunctionData({
+        abi: circuitsAbi,
+        functionName: "name",
+      });
+      const result = await processorCall(endpoint, cpu, data, "name");
+      return decodeResult("name", () =>
+        decodeFunctionResult({
+          abi: circuitsAbi,
+          functionName: "name",
+          data: result,
+        }),
+      );
+    });
+    processorNameCache.set(key, name);
+    return name;
+  };
+
   /** One aggregate3 eth_call: getBlockNumber(), then each row's eval, at `block` or the latest one. */
   const aggregateEvals = async (
     ref: CircuitRef,
@@ -605,12 +729,22 @@ export function createChainSession(
     });
 
     const { blockNumber } = evaluateOptions;
+    const sent: RpcAttempt[] = [];
     const { info, batches } = await withEndpoint(call, async (endpoint) => {
+      const evalEndpoint: Endpoint = {
+        url: endpoint.url,
+        call: {
+          ...endpoint.call,
+          onAttempt: (attempt) => {
+            sent.push(attempt);
+          },
+        },
+      };
       const [infoResult, batchesResult] = await Promise.allSettled([
         knownNOut === undefined
           ? readCircuitInfo(ref, endpoint, blockNumber)
           : Promise.resolve(undefined),
-        evalBatches(ref, prepared, endpoint, blockNumber),
+        evalBatches(ref, prepared, evalEndpoint, blockNumber),
       ]);
       if (infoResult.status === "rejected") throw infoResult.reason;
       if (batchesResult.status === "rejected") throw batchesResult.reason;
@@ -623,8 +757,11 @@ export function createChainSession(
         "UNKNOWN",
         `no output count for ${refLabel(ref)}`,
       );
+    const attempts: readonly RpcAttempt[] = Object.freeze(
+      sent.map((attempt) => Object.freeze(attempt)),
+    );
     return batches.flatMap((batch) =>
-      decodeEvaluations(ref, batch, nOut, network),
+      decodeEvaluations(ref, batch, nOut, network, attempts),
     );
   };
 
@@ -649,14 +786,14 @@ export function createChainSession(
 
   const loadClosure = async (
     ref: CircuitRef,
-    maxCircuits: number,
+    { maxCircuits = DEFAULT_MAX_CIRCUITS, ...readOptions }: LoadClosureOptions,
   ): Promise<CircuitClosure> => {
     if (!Number.isInteger(maxCircuits) || maxCircuits < 1) {
       throw new RangeError(
         `maxCircuits must be a positive integer, got ${maxCircuits}`,
       );
     }
-    const call = callOptions();
+    const call = callOptions(readOptions);
     if (!(await isRegisteredCpu(ref.cpu, call))) {
       throw new TapeoutChainError(
         "REF_NOT_CPU",
@@ -711,62 +848,82 @@ export function createChainSession(
     return { root, resolve: (target) => circuits.get(refKey(target)), refs };
   };
 
-  const reader: TapeoutReader = {
-    getBlockNumber: () => {
-      const call = callOptions();
-      return withEndpoint(call, async ({ url }) =>
-        quantity(
-          await rpcRequest(url, "eth_blockNumber", [], call),
-          "eth_blockNumber",
-        ),
-      );
-    },
-    getCircuitInfo: (ref) => getCircuitInfo(ref, callOptions()),
-    getNetlist: (ref) => getNetlist(ref, callOptions()),
-    getOwner: (ref) =>
-      withEndpoint(callOptions(), async (endpoint) => {
-        const data = encodeFunctionData({
+  const getBlockNumber = (call: RpcCallOptions): Promise<bigint> =>
+    withEndpoint(call, async ({ url }) =>
+      quantity(
+        await rpcRequest(url, "eth_blockNumber", [], call),
+        "eth_blockNumber",
+      ),
+    );
+
+  const getOwner = (ref: CircuitRef, call: RpcCallOptions): Promise<Address> =>
+    withEndpoint(call, async (endpoint) => {
+      const data = encodeFunctionData({
+        abi: circuitsAbi,
+        functionName: "ownerOf",
+        args: [ref.id],
+      });
+      const result = await processorCall(endpoint, ref.cpu, data, "ownerOf");
+      return decodeResult("ownerOf", () =>
+        decodeFunctionResult({
           abi: circuitsAbi,
           functionName: "ownerOf",
-          args: [ref.id],
-        });
-        const result = await processorCall(endpoint, ref.cpu, data, "ownerOf");
-        return decodeResult("ownerOf", () =>
-          decodeFunctionResult({
-            abi: circuitsAbi,
-            functionName: "ownerOf",
-            data: result,
-          }),
-        );
-      }),
-    isRegisteredCpu: (cpu) => isRegisteredCpu(cpu, callOptions()),
-    getTapeoutFee: (cpu) =>
-      withEndpoint(callOptions(), async (endpoint) => {
-        const data = encodeFunctionData({
+          data: result,
+        }),
+      );
+    });
+
+  const getTapeoutFee = (cpu: Address, call: RpcCallOptions): Promise<bigint> =>
+    withEndpoint(call, async (endpoint) => {
+      const data = encodeFunctionData({
+        abi: circuitsAbi,
+        functionName: "TAPEOUT_FEE",
+      });
+      const result = await processorCall(endpoint, cpu, data, "TAPEOUT_FEE");
+      return decodeResult("TAPEOUT_FEE", () =>
+        decodeFunctionResult({
           abi: circuitsAbi,
           functionName: "TAPEOUT_FEE",
-        });
-        const result = await processorCall(endpoint, cpu, data, "TAPEOUT_FEE");
-        return decodeResult("TAPEOUT_FEE", () =>
-          decodeFunctionResult({
-            abi: circuitsAbi,
-            functionName: "TAPEOUT_FEE",
-            data: result,
-          }),
-        );
-      }),
-    evaluate: async (ref, inputs, evaluateOptions) => {
-      const [evaluation] = await evaluateMany(ref, [inputs], evaluateOptions);
-      if (!evaluation)
-        throw new TapeoutChainError(
-          "UNKNOWN",
-          `no eval result for ${refLabel(ref)}`,
-        );
-      return evaluation;
-    },
-    evaluateMany,
+          data: result,
+        }),
+      );
+    });
+
+  const evaluate = async (
+    ref: CircuitRef,
+    inputs: readonly Bit[],
+    evaluateOptions?: EvaluateOptions,
+  ): Promise<ChainEvaluation> => {
+    const [evaluation] = await evaluateMany(ref, [inputs], evaluateOptions);
+    if (!evaluation)
+      throw new TapeoutChainError(
+        "UNKNOWN",
+        `no eval result for ${refLabel(ref)}`,
+      );
+    return evaluation;
+  };
+
+  const reader: TapeoutReader = {
+    getBlockNumber: (readOptions) =>
+      marked(getBlockNumber(callOptions(readOptions))),
+    getCircuitInfo: (ref, readOptions) =>
+      marked(getCircuitInfo(ref, callOptions(readOptions))),
+    getNetlist: (ref, readOptions) =>
+      marked(getNetlist(ref, callOptions(readOptions))),
+    getOwner: (ref, readOptions) =>
+      marked(getOwner(ref, callOptions(readOptions))),
+    isRegisteredCpu: (cpu, readOptions) =>
+      marked(isRegisteredCpu(cpu, callOptions(readOptions))),
+    getTapeoutFee: (cpu, readOptions) =>
+      marked(getTapeoutFee(cpu, callOptions(readOptions))),
+    getProcessorName: (cpu, readOptions) =>
+      marked(getProcessorName(cpu, callOptions(readOptions))),
+    evaluate: (ref, inputs, evaluateOptions) =>
+      marked(evaluate(ref, inputs, evaluateOptions)),
+    evaluateMany: (ref, rows, evaluateOptions) =>
+      marked(evaluateMany(ref, rows, evaluateOptions)),
     loadClosure: (ref, closureOptions) =>
-      loadClosure(ref, closureOptions?.maxCircuits ?? DEFAULT_MAX_CIRCUITS),
+      marked(loadClosure(ref, closureOptions ?? {})),
   };
 
   return {
@@ -774,8 +931,8 @@ export function createChainSession(
     network,
     request: (method, params, requestOptions) => {
       const call = callOptions(requestOptions);
-      return withEndpoint(call, ({ url }) =>
-        rpcRequest(url, method, params, call),
+      return marked(
+        withEndpoint(call, ({ url }) => rpcRequest(url, method, params, call)),
       );
     },
   };
@@ -795,6 +952,7 @@ function decodeEvaluations(
   batch: EvalBatch,
   nOut: number,
   network: ChainNetwork,
+  attempts: readonly RpcAttempt[],
 ): ChainEvaluation[] {
   const expectedBytes = Math.ceil(nOut / 8);
   return batch.rows.map((row, index): ChainEvaluation => {
@@ -835,6 +993,7 @@ function decodeEvaluations(
       startedAt: batch.startedAt,
       completedAt: batch.completedAt,
       latencyMs: batch.latencyMs,
+      attempts,
     };
   });
 }
@@ -871,6 +1030,16 @@ function isHttpUrl(url: string): boolean {
 
 function isLocalEndpoint(url: string): boolean {
   return isLocalHostname(new URL(url).hostname);
+}
+
+/**
+ * The network a session reading through these http(s) endpoints marks everything with:
+ * "local-fork" when any of them is a loopback or private-network address, such as an anvil fork of
+ * X Layer, so a page can name the fork before its first read comes back. Throws TypeError for a
+ * string that is not a URL.
+ */
+export function endpointsNetwork(rpcUrls: readonly string[]): ChainNetwork {
+  return rpcUrls.some(isLocalEndpoint) ? "local-fork" : "x-layer";
 }
 
 /**

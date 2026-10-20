@@ -15,7 +15,8 @@ export interface ModuleChipData {
 
 export type BayContents =
   | { kind: "empty" }
-  | { kind: "draft"; gateCount: number }
+  /** The learner's board: loose NAND gates and the published modules wired in beside them. */
+  | { kind: "draft"; nandCount: number; moduleCount: number }
   /** A circuit read from a file, such as a CircuitVerse import, before the learner edits it. */
   | { kind: "imported"; gateCount: number }
   | { kind: "module"; chip: ModuleChipData };

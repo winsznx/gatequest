@@ -11,6 +11,8 @@
       "**",
       "!**/node_modules",
       "!**/.next",
+      "!**/.next-e2e",
+      "!**/.next-fork",
       "!**/dist",
       "!**/build",
       "!internal",

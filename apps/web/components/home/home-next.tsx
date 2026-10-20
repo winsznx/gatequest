@@ -1,12 +1,14 @@
 import { CURATED_REGISTRY } from "@gatequest/content";
 import Link from "next/link";
-import type { ReactElement, ReactNode } from "react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 import { formatBlock } from "@/components/machine/format";
+import { TextLink } from "@/components/modules/chain-values";
 import { ButtonLink } from "@/components/ui/button-link";
 import {
   SourceLabel,
   type SourceLabelKind,
 } from "@/components/ui/source-label";
+import { SEEDED_MISSIONS } from "@/lib/seeded-missions";
 
 interface Path {
   href: string;
@@ -39,7 +41,13 @@ interface Source {
   explanation: ReactNode;
 }
 
-const SOURCES: readonly Source[] = [
+const PREPUBLISHED: Source = {
+  kind: "CHAIN_PARENT_REF_VERIFIED",
+  explanation:
+    "Returned by eval on a parent circuit that GateQuest read back from X Layer and found to REF modules other authors taped out. The prepublished demo compositions in the missions run this way.",
+};
+
+const BASE_SOURCES: readonly Source[] = [
   {
     kind: "LOCAL_DRAFT",
     explanation:
@@ -66,6 +74,28 @@ const SOURCES: readonly Source[] = [
       "Returned by eval on the published circuit itself. Your browser sends the call straight to a public X Layer RPC, and the answer names the block it ran at.",
   },
 ];
+
+const SOURCES: readonly Source[] =
+  SEEDED_MISSIONS.length > 0 ? [...BASE_SOURCES, PREPUBLISHED] : BASE_SOURCES;
+
+/** "the Stamping press and Two authors, one adder missions", each title linked. */
+function SeededMissionLinks(): ReactElement {
+  const last = SEEDED_MISSIONS.length - 1;
+  return (
+    <>
+      the{" "}
+      {SEEDED_MISSIONS.map((mission, index) => (
+        <Fragment key={mission.missionId}>
+          {index === 0 ? null : index === last ? " and " : ", "}
+          <TextLink href={`/play/${mission.missionId}`}>
+            {mission.title}
+          </TextLink>
+        </Fragment>
+      ))}{" "}
+      {SEEDED_MISSIONS.length === 1 ? "mission" : "missions"}
+    </>
+  );
+}
 
 function Paths(): ReactElement {
   return (
@@ -118,11 +148,19 @@ function WhatRunsWhere(): ReactElement {
           readout says it is waiting. If the read fails, the readout says what
           failed, and no local value takes its place.
         </p>
-        <p>
-          GateQuest has not published a parent circuit of its own yet, so no
-          result here is labelled as composed on X Layer. Publishing comes
-          later.
-        </p>
+        {SEEDED_MISSIONS.length > 0 ? (
+          <p>
+            The GateQuest team published parent circuits on X Layer for{" "}
+            <SeededMissionLinks />. Run them there without a wallet. GateQuest
+            reads each one back from X Layer and checks it first, and labels it
+            a prepublished demo composition.
+          </p>
+        ) : (
+          <p>
+            GateQuest has not published a parent circuit of its own yet, so no
+            result here is labelled as composed on X Layer.
+          </p>
+        )}
         <p className="max-w-measure text-meta">
           Circuits are taped out with TapeOut on X Layer. GateQuest is not
           affiliated with OKX, X Layer or TapeOut.

@@ -21,7 +21,7 @@ import {
   fitBits,
   layoutKey,
   localSource,
-  partCount,
+  partCounts,
   replaceBoardCommand,
   workshopState,
 } from "@/lib/mission-machine";
@@ -118,7 +118,7 @@ function FreeBench({ free }: { free: FreeCircuit }): ReactElement {
       machine="signal-board"
       state={state}
       onToggleInput={(index) => setSwitches(toggleBit(bits, index))}
-      bay={{ kind: "draft", gateCount: partCount(circuit) }}
+      bay={{ kind: "draft", ...partCounts(circuit) }}
       className={SCENE_CLASS}
     />
   );

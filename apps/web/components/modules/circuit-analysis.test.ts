@@ -226,4 +226,62 @@ describe("isCrossAuthorParent", () => {
     // #then
     expect(crossAuthor).toBe(false);
   });
+
+  describe("with two REF children", () => {
+    const other = refOf("and-gatesmith-1");
+    const own = refOf("xor-tapeout-1");
+    const twoChildren = {
+      nIn: 2,
+      nOut: 1,
+      elements: [
+        { op: "REF" as const, ...other, nIns: 2, nOuts: 1, ins: [2, 3] },
+        { op: "REF" as const, ...own, nIns: 2, nOuts: 1, ins: [2, 4] },
+      ],
+    };
+    const PARENT_AUTHOR: Address = "0xB537239EF0106e64585FF17c67eacc184Bd84D86";
+    const OTHER_AUTHOR: Address = "0x254e8b6A0a5ef72d0F10C8bC4f0eB14e66cA828b";
+
+    it("is false when only one of them is another author's", () => {
+      // #given the second child was taped out by the parent's own author
+      const authors = (cpu: Address): Address | null =>
+        cpu.toLowerCase() === other.cpu.toLowerCase()
+          ? OTHER_AUTHOR
+          : PARENT_AUTHOR;
+      // #when
+      const crossAuthor = isCrossAuthorParent(
+        twoChildren,
+        PARENT_AUTHOR,
+        authors,
+      );
+      // #then
+      expect(crossAuthor).toBe(false);
+    });
+
+    it("is false when one of them has no pinned author", () => {
+      // #given
+      const authors = (cpu: Address): Address | null =>
+        cpu.toLowerCase() === other.cpu.toLowerCase() ? OTHER_AUTHOR : null;
+      // #when
+      const crossAuthor = isCrossAuthorParent(
+        twoChildren,
+        PARENT_AUTHOR,
+        authors,
+      );
+      // #then
+      expect(crossAuthor).toBe(false);
+    });
+
+    it("is true when both are other authors'", () => {
+      // #given
+      const authors = (): Address | null => OTHER_AUTHOR;
+      // #when
+      const crossAuthor = isCrossAuthorParent(
+        twoChildren,
+        PARENT_AUTHOR,
+        authors,
+      );
+      // #then
+      expect(crossAuthor).toBe(true);
+    });
+  });
 });

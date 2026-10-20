@@ -2,31 +2,57 @@
 
 import {
   type CuratedModule,
+  findSeededComposition,
+  GATEQUEST_PROCESSOR,
+  GATEQUEST_PROCESSOR_NAME,
   getModule,
   MACHINES,
   MISSIONS,
   type Mission,
   type MissionId,
+  resolveCuratedCircuit,
+  type SeededComposition,
   toModuleBinding,
 } from "@gatequest/content";
 import {
   type Circuit,
   checkMission,
+  compile,
   evaluate,
   type MissionCheck,
   type Signal,
   truthTable,
   validate,
+  verifyCompiled,
 } from "@gatequest/logic";
-import { type Bit, indexToBits } from "@gatequest/tapeout";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import {
+  type Bit,
+  type CircuitRef,
+  indexToBits,
+  type TapeoutConfirmation,
+  type TapeoutQuote,
+} from "@gatequest/tapeout";
+import {
+  type ReactElement,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import {
   CircuitEditor,
   type CircuitEditorPalette,
 } from "@/components/editor/circuit-editor";
+import type { BayContents } from "@/components/machine/types";
 import { useReducedMotion } from "@/components/machine/use-reduced-motion";
+import { PublishEntry } from "@/components/publish/publish-entry";
+import {
+  PublishWizard,
+  processorPhrase,
+} from "@/components/publish/publish-wizard";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
+import { truncateMiddle } from "@/components/ui/format-hex";
 import { IconPass } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { toggleBit } from "@/lib/bits";
@@ -44,31 +70,46 @@ import { failingRowHint, hintProgress } from "@/lib/hints";
 import type { ChainTarget } from "@/lib/machine-state";
 import {
   boardKey,
+  type ChainRun,
+  chainRunState,
   compareRows,
   comparisonReceipt,
   layoutKey,
   localSource,
   type MachinePorts,
   machinePorts,
-  partCount,
+  partCounts,
+  previewTable,
   referenceChain,
   referenceRead,
   replaceBoardCommand,
+  settledTable,
   workshopState,
 } from "@/lib/mission-machine";
 import { curatedModuleLabel } from "@/lib/module-machine";
-import { useChainTable } from "@/lib/use-chain-read";
+import {
+  type Configured,
+  PUBLISH_NETWORK,
+  PUBLISHING,
+  type PublishTarget,
+} from "@/lib/publish-config";
+import { sentTapeout, tapeoutFlow } from "@/lib/tapeout-flow";
+import { useChainRead, useChainTable } from "@/lib/use-chain-read";
 import { useCircuitHistory } from "@/lib/use-circuit-history";
+import { usePublish } from "@/lib/use-publish";
 import { CauseEffectStrip } from "./cause-effect-strip";
-import { CompiledPanel } from "./compiled-panel";
+import { ChainRunBar } from "./chain-run-bar";
+import { type CompiledCircuit, CompiledPanel } from "./compiled-panel";
 import { downloadFile } from "./download";
 import { DraftBar, type DraftSaving } from "./draft-bar";
 import { HintsPanel } from "./hints-panel";
 import { MissionSteps } from "./mission-steps";
 import { ModuleCredit } from "./module-credit";
 import { ReferencePanel } from "./reference-panel";
+import { SeededRunPanel } from "./seeded-run-panel";
 import { TruthTablePanel } from "./truth-table-panel";
 import { useHydrated } from "./use-browser";
+import { type PassedSeed, useSeededParent } from "./use-seeded-parent";
 import {
   BOARD_CLASS,
   SCENE_CLASS,
@@ -81,6 +122,28 @@ import { WorkshopScene } from "./workshop-scene";
 const CYCLE_STEP_MS = 650;
 const CYCLE_TOTAL_MS = 4000;
 
+/** Where this build publishes, as the publish entry takes it; null until GateQuest's processor is set up. */
+const ENTRY_TARGET: Configured<PublishTarget> | null = !PUBLISHING.ok
+  ? PUBLISHING
+  : PUBLISHING.value.target === null
+    ? null
+    : { ok: true, value: PUBLISHING.value.target };
+
+/** The processor a publish goes to, as a sentence names it. */
+const ENTRY_PROCESSOR =
+  ENTRY_TARGET?.ok && ENTRY_TARGET.value.name === null
+    ? "the test processor"
+    : processorPhrase(ENTRY_TARGET?.ok ? ENTRY_TARGET.value.name : null, null);
+
+/** A board that compiled and whose bytes reproduce it on every row, ready to publish; null otherwise. */
+function publishableBoard(circuit: Circuit): CompiledCircuit | null {
+  const compiled = compile(circuit);
+  if (!compiled.ok) return null;
+  return verifyCompiled(circuit, compiled, resolveCuratedCircuit).equivalent
+    ? compiled
+    : null;
+}
+
 interface MissionSetup {
   mission: Mission;
   ports: MachinePorts;
@@ -92,6 +155,10 @@ interface MissionSetup {
   next: Mission | null;
   starterLayout: string;
   solutionLayout: string;
+  /** Whether the board is a REF composition the learner can publish from their wallet. */
+  publishable: boolean;
+  /** The parent the GateQuest team published for this mission, once it is pinned. */
+  seed: SeededComposition | null;
 }
 
 function setupFor(mission: Mission): MissionSetup {
@@ -112,6 +179,10 @@ function setupFor(mission: Mission): MissionSetup {
       null,
     starterLayout: layoutKey(mission.starter),
     solutionLayout: layoutKey(mission.solution),
+    publishable: mission.composition !== null,
+    seed: mission.seeded
+      ? findSeededComposition(mission.seeded.compositionKey)
+      : null,
   };
 }
 
@@ -152,6 +223,18 @@ function referenceTarget(module: CuratedModule): ChainTarget {
     id: BigInt(module.circuitId),
     label: curatedModuleLabel(module),
   };
+}
+
+/** The pinned name of the processor a parent lives on, when it is GateQuest's own. */
+function processorNameOf(ref: CircuitRef): { cpuName?: string } {
+  return GATEQUEST_PROCESSOR !== null &&
+    ref.cpu.toLowerCase() === GATEQUEST_PROCESSOR.cpu.toLowerCase()
+    ? { cpuName: GATEQUEST_PROCESSOR.name }
+    : {};
+}
+
+function sameRef(a: CircuitRef, b: CircuitRef): boolean {
+  return a.cpu.toLowerCase() === b.cpu.toLowerCase() && a.id === b.id;
 }
 
 function firstError(circuit: Circuit): string | null {
@@ -195,7 +278,7 @@ function MissionBench({
   setup: MissionSetup;
   inBrowser: boolean;
 }): ReactElement {
-  const { mission, ports, palette, reference, next } = setup;
+  const { mission, ports, palette, reference, next, seed } = setup;
   const machine = MACHINES[mission.machine];
   const [opened] = useState(() => openDraft(setup, inBrowser));
   const history = useCircuitHistory(
@@ -211,6 +294,16 @@ function MissionBench({
   /** True while the machine steps through every case; its narration waits for the last one. */
   const [cycling, setCycling] = useState(false);
   const chain = useChainTable();
+  /** One eval per switch change while a published parent drives the machine. */
+  const evalRead = useChainRead();
+  const publish = usePublish<TapeoutQuote, TapeoutConfirmation>();
+  const [wizardOpen, setWizardOpen] = useState(false);
+  /** The published parent the machine runs on instead of the draft, or null. */
+  const [runOn, setRunOn] = useState<ChainRun | null>(null);
+  const seeded = useSeededParent(seed, {
+    nIn: ports.inputs.length,
+    nOut: ports.outputs.length,
+  });
   const reduceMotion = useReducedMotion();
   const cycleTimer = useRef<number | undefined>(undefined);
   const machineRef = useRef<HTMLDivElement>(null);
@@ -219,6 +312,10 @@ function MissionBench({
   const completionTitle = useRef<HTMLSpanElement>(null);
   /** A passing run wants focus on the completion notice once it appears. */
   const focusCompletion = useRef(false);
+  /** The publish wizard closed, so focus goes back to the publish entry that opened it. */
+  const focusEntry = useRef(false);
+  /** A chain run just started, so the machine comes into view and its bar takes focus. */
+  const revealRun = useRef(false);
 
   const circuit = history.circuit;
   const layout = layoutKey(circuit);
@@ -248,21 +345,37 @@ function MissionBench({
   const key = boardKey(circuit);
   const evaluation = evaluate(circuit, bits);
   const rows = truthTable(circuit);
+  const publishable = setup.publishable ? publishableBoard(circuit) : null;
   const check = run !== null && run.key === key ? run.check : null;
   const runOutdated = run !== null && run.key !== key;
   const comparisonCurrent = comparison !== null && comparison.key === key;
-  const state = workshopState({
-    ports,
-    bits,
-    evaluation,
-    source: localSource(circuit),
-    chain: reference
-      ? referenceChain(
-          referenceTarget(reference),
-          referenceRead(chain.table, bits, comparisonCurrent),
-        )
-      : null,
-  });
+  const state = runOn
+    ? chainRunState({ ports, bits, run: runOn, read: evalRead.read })
+    : workshopState({
+        ports,
+        bits,
+        evaluation,
+        source: localSource(circuit),
+        chain: reference
+          ? referenceChain(
+              referenceTarget(reference),
+              referenceRead(chain.table, bits, comparisonCurrent),
+            )
+          : null,
+      });
+  const bay: BayContents = runOn
+    ? {
+        kind: "module",
+        chip: {
+          label: "Parent",
+          circuitId: String(runOn.ref.id),
+          cpu: runOn.ref.cpu,
+          nIn: ports.inputs.length,
+          nOut: ports.outputs.length,
+          ...processorNameOf(runOn.ref),
+        },
+      }
+    : { kind: "draft", ...partCounts(circuit) };
   const compared =
     chain.table.status === "done" && comparison
       ? compareRows(comparison.local, chain.table.rows)
@@ -288,14 +401,151 @@ function MissionBench({
     setCycling(false);
   }
 
+  /** Moves the switches; while a published parent drives the machine, X Layer evaluates it too. */
+  function applyBits(next: Bit[]): void {
+    setBits(next);
+    if (runOn) evalRead.request(runOn.ref, next, ports.outputs.length);
+  }
+
   function setInputs(next: Bit[]): void {
     stopCycle();
-    setBits(next);
+    applyBits(next);
   }
 
   function toggleInput(index: number): void {
     stopCycle();
-    setBits((current) => toggleBit(current, index));
+    applyBits(toggleBit(bits, index));
+  }
+
+  function enterRun(next: ChainRun): void {
+    stopCycle();
+    revealRun.current = true;
+    setRunOn(next);
+    evalRead.request(next.ref, bits, ports.outputs.length);
+  }
+
+  /**
+   * X Layer drives the machine now, so the machine is what to look at: it comes into view, lamps
+   * and switches together where they fit, and the bar's button takes focus without scrolling.
+   */
+  function showRun(button: HTMLButtonElement): void {
+    if (!revealRun.current) return;
+    revealRun.current = false;
+    reveal(button, button.parentElement ?? button);
+  }
+
+  function leaveRun(): void {
+    stopCycle();
+    evalRead.cancel();
+    setRunOn(null);
+    // The control that ran this is going away; the machine's first switch is where to go next.
+    machineRef.current
+      ?.querySelector<HTMLElement>('[role="switch"]')
+      ?.focus({ preventScroll: true });
+  }
+
+  function closeWizard(): void {
+    focusEntry.current = true;
+    setWizardOpen(false);
+  }
+
+  /** Whether the publish entry, mounting after the wizard closed, should take focus. */
+  function claimEntryFocus(): boolean {
+    if (!focusEntry.current) return false;
+    focusEntry.current = false;
+    return true;
+  }
+
+  /** The tape-out of the board on screen, for the processor this build publishes to. */
+  function boardFlow(
+    compiled: CompiledCircuit,
+  ): ReturnType<typeof tapeoutFlow> | null {
+    if (!PUBLISHING.ok || PUBLISHING.value.target === null) return null;
+    const expectedTruthTable = settledTable(rows);
+    if (expectedTruthTable === null) return null;
+    return tapeoutFlow(
+      {
+        cpu: PUBLISHING.value.target.cpu,
+        netlist: compiled.netlist,
+        expectedTruthTable,
+      },
+      PUBLISHING.value.rpc,
+    );
+  }
+
+  /** Publishes the board on screen: the wizard quotes it for the wallet the learner picks. */
+  function startPublish(compiled: CompiledCircuit): void {
+    const flow = boardFlow(compiled);
+    if (flow === null) return;
+    publish.start(flow);
+    setWizardOpen(true);
+  }
+
+  /**
+   * A tape-out of this board that this browser sent before a reload is checked on X Layer as the
+   * workshop shows, before it offers to publish the same board again. Next runs this again when it
+   * shows a hidden route.
+   */
+  const pickUpTapeout = useEffectEvent((): void => {
+    if (publishable === null || !PUBLISHING.ok) return;
+    const target = PUBLISHING.value.target;
+    const flow = boardFlow(publishable);
+    if (target === null || flow === null) return;
+    const sent = sentTapeout(browserStore("local"), {
+      network: PUBLISH_NETWORK,
+      cpu: target.cpu,
+      digest: publishable.digest,
+    });
+    if (sent !== null) publish.restore(flow, sent);
+  });
+  useEffect(() => {
+    pickUpTapeout();
+  }, []);
+
+  /** Runs the machine on the circuit the learner just published and X Layer verified. */
+  function runPublished(): void {
+    const current = publish.state;
+    if (current.status !== "done") return;
+    const { confirmation, quote } = current;
+    if (
+      confirmation.status !== "PUBLISHED_VERIFIED" ||
+      confirmation.network !== "x-layer"
+    ) {
+      return;
+    }
+    const ref = { cpu: quote.cpu, id: confirmation.circuitId };
+    const label = `your circuit #${confirmation.circuitId} on ${processorNameOf(ref).cpuName ?? `processor ${truncateMiddle(ref.cpu)}`}`;
+    enterRun({
+      ref,
+      source: "CHAIN_USER_PUBLISHED",
+      label,
+      sentence: label,
+      table: previewTable(quote.netlist) ?? [],
+      subject: "the circuit you published",
+    });
+    setWizardOpen(false);
+  }
+
+  /** Runs the machine on the prepublished parent once X Layer's copy passed every check. */
+  function runSeeded(parent: SeededComposition, verdict: PassedSeed): void {
+    const label = `prepublished demo composition #${parent.circuitId} on ${GATEQUEST_PROCESSOR_NAME}`;
+    enterRun({
+      ref: { cpu: parent.cpu, id: BigInt(parent.circuitId) },
+      // The parent label promises REFs to other authors' circuits, so it needs them shown.
+      source:
+        verdict.authors === "other-authors"
+          ? "CHAIN_PARENT_REF_VERIFIED"
+          : "CHAIN_REFERENCE",
+      label,
+      sentence: `the ${label}`,
+      table: verdict.table,
+      subject: "the prepublished parent",
+    });
+  }
+
+  /** Reads the prepublished parent back from X Layer and runs the machine on it if it passes. */
+  function runSeededParent(): void {
+    if (seed !== null) seeded.run((verdict) => runSeeded(seed, verdict));
   }
 
   /**
@@ -309,7 +559,7 @@ function MissionBench({
     const width = ports.inputs.length;
     const stepMs = Math.min(CYCLE_STEP_MS, Math.floor(CYCLE_TOTAL_MS / total));
     const show = (index: number): void => {
-      setBits(indexToBits(index, width));
+      applyBits(indexToBits(index, width));
       if (index + 1 < total) {
         cycleTimer.current = window.setTimeout(() => show(index + 1), stepMs);
       } else {
@@ -320,11 +570,11 @@ function MissionBench({
   }
 
   /**
-   * The payoff is on the machine, and on a phone the scene sits above the tabs. Its
-   * completion notice comes into view under the scene and takes focus, so the next key
-   * press starts from what just happened instead of from a button now off screen.
+   * Brings the machine into view with `focusTarget` under it, and focuses that without scrolling
+   * again: the scene and what sits under it together when they fit above the sticky strip, and on
+   * a short screen just `fallback`, the part holding the focus.
    */
-  function showCompletion(title: HTMLElement): void {
+  function reveal(focusTarget: HTMLElement, fallback: Element): void {
     const machine = machineRef.current;
     // Room above the sticky strip, which html's scroll padding reserves.
     const room =
@@ -332,16 +582,24 @@ function MissionBench({
       (Number.parseFloat(
         getComputedStyle(document.documentElement).scrollPaddingBottom,
       ) || 0);
-    // Scene and notice together when they fit; on a short screen, the notice that has focus.
     const target =
       machine && machine.getBoundingClientRect().height <= room
         ? machine
-        : (title.closest("[data-tone]") ?? title);
+        : fallback;
     target.scrollIntoView({
       block: "nearest",
       behavior: reduceMotion ? "auto" : "smooth",
     });
-    title.focus({ preventScroll: true });
+    focusTarget.focus({ preventScroll: true });
+  }
+
+  /**
+   * The payoff is on the machine, and on a phone the scene sits above the tabs. Its
+   * completion notice comes into view under the scene and takes focus, so the next key
+   * press starts from what just happened instead of from a button now off screen.
+   */
+  function showCompletion(title: HTMLElement): void {
+    reveal(title, title.closest("[data-tone]") ?? title);
   }
 
   /** The completion notice's title, which takes focus once a passing run brings it in. */
@@ -398,6 +656,43 @@ function MissionBench({
     setTab("wire");
   }
 
+  /**
+   * What a passing REF mission leads to: publishing the board when GateQuest's processor takes
+   * it, or running the prepublished parent. On a phone the X Layer tab comes forward with it.
+   */
+  const refAction =
+    !setup.publishable || runOn !== null
+      ? null
+      : ENTRY_TARGET?.ok &&
+          publishable !== null &&
+          publish.state.status === "idle"
+        ? (variant: "primary" | "secondary"): ReactElement => (
+            <Button
+              variant={variant}
+              onClick={() => {
+                setTab("xlayer");
+                startPublish(publishable);
+              }}
+            >
+              Publish this parent circuit
+            </Button>
+          )
+        : seed !== null
+          ? (variant: "primary" | "secondary"): ReactElement => (
+              <Button
+                variant={variant}
+                loading={seeded.check.status === "checking"}
+                loadingLabel="Reading from X Layer"
+                onClick={() => {
+                  setTab("xlayer");
+                  runSeededParent();
+                }}
+              >
+                Run on X Layer
+              </Button>
+            )
+          : null;
+
   const completion = check?.passed ? (
     <Notice
       tone="pass"
@@ -409,13 +704,17 @@ function MissionBench({
       }
       action={
         <>
+          {refAction && next === null ? refAction("primary") : null}
           {next ? (
             <ButtonLink href={`/play/${next.id}`} variant="primary">
               Next mission: {next.title}
             </ButtonLink>
           ) : (
             <>
-              <ButtonLink href="/modules" variant="primary">
+              <ButtonLink
+                href="/modules"
+                variant={refAction ? "secondary" : "primary"}
+              >
                 Browse published modules
               </ButtonLink>
               <ButtonLink href="/import">
@@ -423,6 +722,7 @@ function MissionBench({
               </ButtonLink>
             </>
           )}
+          {refAction && next !== null ? refAction("secondary") : null}
           {reference ? (
             <Button onClick={compare}>Compare with X Layer reference</Button>
           ) : null}
@@ -452,10 +752,13 @@ function MissionBench({
           machine={mission.machine}
           state={state}
           onToggleInput={toggleInput}
-          bay={{ kind: "draft", gateCount: partCount(circuit) }}
+          bay={bay}
           announce={!cycling}
           className={SCENE_CLASS}
         />
+        {runOn ? (
+          <ChainRunBar run={runOn} onStop={leaveRun} onShow={showRun} />
+        ) : null}
         {completion}
       </div>
       <section aria-labelledby="mission-brief" className="max-w-measure">
@@ -464,25 +767,31 @@ function MissionBench({
         </h2>
         <p className="mt-1 text-graphite">{mission.brief}</p>
       </section>
-      {setup.trayModules.map((module) => (
-        <section
-          key={module.key}
-          aria-labelledby={`tray-${module.key}`}
-          className="max-w-measure space-y-2"
-        >
-          <h2 id={`tray-${module.key}`} className="text-h3">
-            The {module.label} module in your tray
-          </h2>
-          <p className="text-meta text-graphite">
-            Published on X Layer from the address below. Your board uses a copy
-            of its truth table read from X Layer, so the machine runs as a local
-            preview.
-          </p>
-          <ModuleCredit module={module} />
-        </section>
-      ))}
     </div>
   );
+
+  const credits =
+    setup.trayModules.length > 0 ? (
+      <div className="space-y-5">
+        {setup.trayModules.map((module) => (
+          <section
+            key={module.key}
+            aria-labelledby={`tray-${module.key}`}
+            className="max-w-measure space-y-2"
+          >
+            <h2 id={`tray-${module.key}`} className="text-h3">
+              The {module.label} module in your tray
+            </h2>
+            <p className="text-meta text-graphite">
+              Published on X Layer from the address below. Your board uses a
+              copy of its truth table read from X Layer, so the machine runs as
+              a local preview.
+            </p>
+            <ModuleCredit module={module} />
+          </section>
+        ))}
+      </div>
+    ) : null;
 
   const board = (
     <div className="space-y-3">
@@ -594,25 +903,88 @@ function MissionBench({
       onCancel={chain.cancel}
     />
   ) : (
-    <CompiledPanel circuit={circuit} noun="composition">
-      <p className="text-meta text-graphite">
-        GateQuest has not published any parent circuit on X Layer yet, so this
-        machine has no X Layer reference to compare with.
-      </p>
-    </CompiledPanel>
+    <div className="space-y-4">
+      <CompiledPanel
+        circuit={circuit}
+        noun="composition"
+        publishing={
+          setup.publishable && ENTRY_TARGET !== null
+            ? (compiled) => (
+                <PublishEntry
+                  // A fresh entry mounts when the wizard closes, so it can take focus back.
+                  key={wizardOpen ? "wizard-open" : "wizard-closed"}
+                  claimFocus={claimEntryFocus}
+                  network={PUBLISH_NETWORK}
+                  target={ENTRY_TARGET}
+                  processor={ENTRY_PROCESSOR}
+                  publish={publish}
+                  digest={compiled.digest}
+                  onStart={() => startPublish(compiled)}
+                  onOpen={() => setWizardOpen(true)}
+                  onRun={runPublished}
+                  running={runOn?.source === "CHAIN_USER_PUBLISHED"}
+                />
+              )
+            : undefined
+        }
+        unavailable={
+          setup.publishable && ENTRY_TARGET === null
+            ? `Publishing opens once GateQuest's processor is set up on X Layer. Until then this ${mission.machine === "half-adder-board" ? "adder" : "composition"} runs in your browser.`
+            : undefined
+        }
+      >
+        {seed === null && ENTRY_TARGET !== null ? (
+          <p className="text-meta text-graphite">
+            GateQuest has not published a parent circuit for this mission on X
+            Layer yet, so this machine has no X Layer parent to compare with.
+          </p>
+        ) : null}
+      </CompiledPanel>
+      {seed ? (
+        <SeededRunPanel
+          seed={seed}
+          check={seeded.check}
+          runningAs={
+            runOn !== null &&
+            sameRef(runOn.ref, {
+              cpu: seed.cpu,
+              id: BigInt(seed.circuitId),
+            })
+              ? runOn.source
+              : null
+          }
+          onRun={runSeededParent}
+        />
+      ) : null}
+    </div>
   );
 
   return (
-    <WorkshopLayout
-      header={header}
-      scene={scene}
-      board={board}
-      test={test}
-      xlayer={xlayer}
-      strip={<CauseEffectStrip state={state} />}
-      tab={tab}
-      onTabChange={setTab}
-    />
+    <>
+      <WorkshopLayout
+        header={header}
+        scene={scene}
+        board={board}
+        test={test}
+        xlayer={xlayer}
+        xlayerUnderBoard={setup.publishable}
+        credits={credits}
+        strip={<CauseEffectStrip state={state} />}
+        tab={tab}
+        onTabChange={setTab}
+      />
+      {wizardOpen && publish.state.status !== "idle" ? (
+        <PublishWizard
+          publish={publish}
+          network={PUBLISH_NETWORK}
+          processorName={
+            PUBLISHING.ok ? (PUBLISHING.value.target?.name ?? null) : null
+          }
+          onClose={closeWizard}
+          onRun={runPublished}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -5,8 +5,10 @@ internal/
 node_modules/
 .pnpm-store/
 
-# Builds
+# Builds (.next-e2e and .next-fork hold the end-to-end and fork rehearsal builds)
 .next/
+.next-e2e/
+.next-fork/
 out/
 dist/
 build/

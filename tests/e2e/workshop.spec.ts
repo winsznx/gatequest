@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-import { causeStrip, expect, test } from "./fixtures";
+import { GATEQUEST_PROCESSOR } from "../../packages/content/src/index";
+import { causeStrip, expect, loadSolution, test } from "./fixtures";
 
 /** Picks a source in a list-mode menu with the keyboard: focus it, then type the option's start. */
 async function chooseByKeyboard(
@@ -126,30 +127,6 @@ test.describe("mission 1, the loading gate", () => {
   });
 });
 
-/** Opens hints one by one until the worked solution can be loaded, then loads it. */
-async function loadSolution(page: Page): Promise<void> {
-  for (let step = 0; step < 8; step += 1) {
-    const load = page.getByRole("button", {
-      name: "Load the solution onto the board",
-    });
-    if (await load.isVisible()) {
-      await load.click();
-      return;
-    }
-    const solution = page.getByRole("button", {
-      name: "Show the worked solution",
-    });
-    if (await solution.isVisible()) {
-      await solution.click();
-      continue;
-    }
-    await page
-      .getByRole("button", { name: /^Show (a|the next) hint$/ })
-      .click();
-  }
-  throw new Error("The worked solution never offered to load.");
-}
-
 test.describe("the X Layer comparison", () => {
   test.use({ reducedMotion: "reduce" });
 
@@ -269,7 +246,7 @@ test.describe("the draft bar", () => {
 test.describe("at 1280 by 800", () => {
   test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
 
-  for (const mission of ["loading-gate", "diverter", "press"]) {
+  for (const mission of ["loading-gate", "diverter", "press", "half-adder"]) {
     test(`opens ${mission} with every terminal on the board`, async ({
       page,
     }) => {
@@ -308,5 +285,35 @@ test.describe("at 1280 by 800", () => {
     expect(strip).not.toBeNull();
     expect(box).not.toBeNull();
     if (strip && box) expect(box.y + box.height).toBeLessThanOrEqual(strip.y);
+  });
+});
+
+test.describe("publishing before GateQuest's processor is pinned", () => {
+  test.use({ reducedMotion: "reduce" });
+  test.skip(
+    GATEQUEST_PROCESSOR !== null,
+    "GateQuest's processor is pinned in this build.",
+  );
+
+  test("compiles the press parent but offers no publishing and no prepublished parent", async ({
+    page,
+    chain,
+  }) => {
+    // #when the press parent compiles in the real build, which pins no processor
+    await page.goto("/play/press");
+    await loadSolution(page);
+    // #then
+    const compiled = page.getByRole("region", { name: "Compiled for X Layer" });
+    await expect(compiled).toContainText("Matches your board on all 8 rows");
+    await expect(compiled).toContainText(
+      "Publishing opens once GateQuest's processor is set up on X Layer. Until then this composition runs in your browser.",
+    );
+    await expect(
+      page.getByRole("button", { name: "Publish this parent circuit" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Prepublished demo composition" }),
+    ).toHaveCount(0);
+    expect(chain.journal).toEqual([]);
   });
 });

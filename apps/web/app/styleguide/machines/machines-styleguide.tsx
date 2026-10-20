@@ -290,7 +290,7 @@ function exampleState(
 
 function exampleBay(machine: MachineExample, choice: BayChoice): BayContents {
   if (choice === "draft")
-    return { kind: "draft", gateCount: machine.draftGates };
+    return { kind: "draft", nandCount: machine.draftGates, moduleCount: 0 };
   if (choice === "module") return { kind: "module", chip: machine.chip };
   return { kind: "empty" };
 }

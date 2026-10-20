@@ -138,7 +138,9 @@ test.describe("home bench", () => {
     );
     await expect(
       machine.getByRole("region", { name: "X Layer result" }),
-    ).toContainText("No X Layer RPC endpoint answered. All 4 were tried.");
+    ).toContainText(
+      "X Layer didn't answer. GateQuest tried all 4 public endpoints it reads from.",
+    );
     await expect(machine.locator('[data-source="unavailable"]')).toBeVisible();
     await expect(machine.locator('[data-origin="chain"]')).toHaveCount(0);
     await expect(

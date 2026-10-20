@@ -36,9 +36,10 @@ const VARIANTS: Record<IconButtonVariant, string> = {
     "border-transparent bg-signal-hi-ink text-on-signal not-disabled:hover:bg-signal-hi-ink-strong",
 };
 
+/** On a phone every icon button is at least 44px square, a finger's width, as DESIGN.md asks. */
 const SIZES: Record<IconButtonSize, string> = {
-  sm: "size-8 [&_svg]:size-4",
-  md: "size-10 [&_svg]:size-[18px]",
+  sm: "size-8 max-sm:size-11 [&_svg]:size-4",
+  md: "size-10 max-sm:size-11 [&_svg]:size-[18px]",
   lg: "size-11 [&_svg]:size-5",
 };
 

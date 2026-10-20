@@ -10,19 +10,15 @@ import {
   decodeEventLog,
   decodeFunctionResult,
   encodeFunctionData,
-  getAddress,
   hexToBytes,
-  isAddress,
-  keccak256,
   numberToHex,
   zeroAddress,
 } from "viem";
-import { circuitsAbi, transistorsAbi, X_LAYER } from "./chain";
+import { circuitsAbi, X_LAYER } from "./chain";
 import {
   type ChainSession,
   type CircuitClosure,
   createChainSession,
-  DEFAULT_RPC_TIMEOUT_MS,
   decodeResult,
   quantity,
   type TapeoutReader,
@@ -35,16 +31,8 @@ import {
   TapeoutChainError,
 } from "./errors";
 import { indexToBits } from "./packing";
-import {
-  beaconAbi,
-  EIP1967_IMPLEMENTATION_SLOT,
-  type ImplementationPins,
-  PINNED_IMPLEMENTATIONS,
-  PINNED_PROCESSOR_CODE_HASH,
-  TAPEOUT_BEACONS,
-} from "./pins";
+import { PINNED_PROCESSOR_CODE_HASH } from "./pins";
 import { refKey, refLabel } from "./ref-key";
-import { isHexData, pause } from "./rpc";
 import type {
   Address,
   Bit,
@@ -60,77 +48,75 @@ import type {
   RefElement,
 } from "./types";
 import { checkNetlistBytes } from "./well-formed";
+import {
+  assertFreshQuote,
+  assertSameNetwork,
+  assertTxHash,
+  blockWords,
+  callView,
+  capitalized,
+  checksummed,
+  confirmTimeout,
+  counted,
+  DRY_RUN_HEADROOM_WEI,
+  deepFreeze,
+  feePaid,
+  hexResult,
+  type ImplementationCheck,
+  LATCH_TOKEN_ID,
+  type MinedReceipt,
+  type MinedTransaction,
+  NAND_TOKEN_ID,
+  notVisibleYet,
+  okbWords,
+  type PendingCause,
+  pinCheck,
+  pinDifferences,
+  pinsChangedBlocker,
+  placeOf,
+  quotedCallProblems,
+  type ReceiptLog,
+  readCodeHash,
+  readFailure,
+  readMined,
+  readPins,
+  revertVerdict,
+  type Settled,
+  type Simulation,
+  sameAddress,
+  sameHex,
+  settle,
+  settledValue,
+  shortAddress,
+  shortHash,
+  simulate,
+  transistorBalance,
+  unreadDetail,
+  type WalletTransaction,
+  waitForReceipt,
+  withMargin,
+} from "./write-path";
 
-/** Token ids on a transistors contract: the NAND() and LATCH() constants of the pinned implementation. */
-const NAND_TOKEN_ID = 0n;
-const LATCH_TOKEN_ID = 1n;
-
-/**
- * What a simulated tape-out (the dry run, or the replay of a reverted one) credits its sender with
- * on top of the value it carries, through a state override, so it never fails for funds and the
- * wallet's real balance plays no part in it. rpc.xlayer.tech honoured such an override for eth_call
- * and eth_estimateGas on 2026-10-18.
- */
-const DRY_RUN_HEADROOM_WEI = 10n ** 18n;
-
-/**
- * Margin added to eth_estimateGas. Unused gas is not charged, but a limit that runs short reverts
- * the tape-out and still costs its gas. The estimate can fall short when state changes between the
- * quote and inclusion (on the fork, a sender's first circuit on a processor cost about 17,100 gas
- * more than a later one), and the node that estimates is not the sequencer that executes (anvil's
- * and rpc.xlayer.tech's estimates of one tape-out differed by 0.3%).
- */
-const GAS_MARGIN_PERCENT = 20n;
-
-/**
- * How old a quote tapeoutTransaction still takes. Its dry run, gas estimate and implementation pins
- * describe the block it was read at, and X Layer makes about one block a second, so a quote is
- * taken again right before the wallet prompt rather than kept on screen for minutes.
- */
-export const QUOTE_MAX_AGE_MS = 60_000;
-
-/** X Layer makes a block about every second, so the first look for a receipt comes soon. */
-const FIRST_POLL_DELAY_MS = 500;
-const MAX_POLL_DELAY_MS = 4_000;
-/** How long confirmTapeout waits for a receipt by default; calling it again keeps waiting. */
-export const DEFAULT_CONFIRM_TIMEOUT_MS = 120_000;
+export type { ImplementationCheck } from "./write-path";
+export { DEFAULT_CONFIRM_TIMEOUT_MS, QUOTE_MAX_AGE_MS } from "./write-path";
 
 /** Every row is compared on chain for circuits of up to 8 inputs: 256 rows, 8 aggregate3 calls. */
 const MAX_VERIFIED_INPUTS = 8;
 
 /** tapeout takes nIn and nOut as uint32. */
 const MAX_U32 = 2 ** 32 - 1;
-const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
-const ADDRESS_MASK = (1n << 160n) - 1n;
 
-/** The OP Stack GasPriceOracle predeploy. It prices the operator fee by the rules of the block it runs at. */
-const GAS_PRICE_ORACLE: Address = "0x420000000000000000000000000000000000000F";
-/** Isthmus divides the operator fee scalar by 1e6 and Jovian multiplies it by 100, so it is priced by the oracle, not here. */
-const gasPriceOracleAbi = [
-  {
-    type: "function",
-    name: "getOperatorFee",
-    stateMutability: "view",
-    inputs: [{ name: "gasUsed", type: "uint256" }],
-    outputs: [{ name: "", type: "uint256" }],
-  },
-] as const;
-
-/**
- * op-geth's and reth's answers to a read pinned to a block they do not have yet, which a node that
- * lags the one that served the receipt gives.
- */
-const BLOCK_NOT_SERVED =
-  /header not found|unknown block|block not found|block .*(?:out of range|not available)/i;
-
-/** Failures that say nothing about the tape-out itself: no RPC answered, or the caller stopped. */
-const TRANSPORT_FAILURES: ReadonlySet<ChainErrorCode> = new Set([
-  "RPC_TIMEOUT",
-  "RPC_UNAVAILABLE",
-  "RPC_ERROR",
-  "WRONG_CHAIN",
-  "ABORTED",
-]);
+/** How the tape-out's copy names its call, and a revert of it. */
+const TAPEOUT_CALL_WORDS = {
+  recipient: "processor",
+  call: "tapeout",
+  value: "publishing fee",
+} as const;
+const TAPEOUT_REVERT_WORDS = {
+  subject: "tape-out",
+  undone: "it published nothing",
+  lead: "The tape-out reverted, so nothing was published and its value stayed in the wallet; only gas was spent.",
+} as const;
 
 /** Dry-run reverts that a failing REF or netlist check has already explained to the user. */
 const NETLIST_VERDICTS: ReadonlySet<ChainErrorCode> = new Set([
@@ -176,13 +162,6 @@ export interface QuoteChild {
 export interface TransistorCounts {
   nand: bigint;
   latch: bigint;
-}
-
-export interface ImplementationCheck {
-  /** True when every live value equals its pin. */
-  ok: boolean;
-  expected: Readonly<ImplementationPins>;
-  actual: ImplementationPins;
 }
 
 /**
@@ -261,15 +240,7 @@ export interface TapeoutQuote {
 }
 
 /** A tape-out for the user's wallet to sign and send. GateQuest never signs or sends it. */
-export interface TapeoutTransaction {
-  chainId: typeof X_LAYER.chainId;
-  /** The quoted wallet. A wallet whose selected account differs must not send it. */
-  from: Address;
-  to: Address;
-  data: Hex;
-  value: bigint;
-  gas: bigint;
-}
+export type TapeoutTransaction = WalletTransaction;
 
 export interface ConfirmTapeoutOptions {
   /** Hash the wallet returned for tapeoutTransaction(quote). */
@@ -317,6 +288,8 @@ export interface PendingTapeout {
   txHash: Hex;
   /** Plain copy: why it is not confirmed yet, and that it must not be sent a second time. */
   reason: string;
+  /** Why there is no receipt: the caller stopped waiting, it was not mined in time, or nobody answered. */
+  cause: PendingCause;
 }
 
 interface MinedTapeout {
@@ -338,6 +311,12 @@ export interface FailedTapeout extends MinedTapeout {
   status: "PUBLISH_FAILED";
   circuitId: null;
   author: null;
+  /**
+   * The receipt says the transaction reverted, so the value it carried, the publishing fee, stayed
+   * in the wallet. False when it went through but taped nothing out on the quoted processor, which
+   * spent the value.
+   */
+  reverted: boolean;
   /** Plain copy: why nothing was published. */
   reason: string;
   /** The revert, classified, when replaying the transaction reproduced it. */
@@ -386,12 +365,6 @@ type QuoteBasics = Pick<
   | "implementation"
 >;
 
-type Simulation =
-  | { ok: true; value: bigint }
-  | { ok: false; error: ChainErrorExplanation };
-
-type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
-
 interface ProcessorReads {
   codeHash: Hex;
   /** Read only when codeHash is PINNED_PROCESSOR_CODE_HASH. */
@@ -399,8 +372,8 @@ interface ProcessorReads {
     name: string;
     fee: bigint;
     held: TransistorCounts;
-    dryRun: Simulation;
-    estimate: Simulation;
+    dryRun: Simulation<bigint>;
+    estimate: Simulation<bigint>;
   } | null;
 }
 
@@ -446,7 +419,6 @@ export async function quoteTapeout(
       ),
       loadChildren(session.reader, netlist.elements),
     ]);
-  const actual = settledValue(pins);
   const basics: QuoteBasics = {
     chainId: X_LAYER.chainId,
     network: session.network,
@@ -460,11 +432,7 @@ export async function quoteTapeout(
     nOut,
     counts: countElements(netlist.elements),
     gasPrice: settledValue(gasPrice),
-    implementation: {
-      ok: pinDifferences(actual).length === 0,
-      expected: PINNED_IMPLEMENTATIONS,
-      actual,
-    },
+    implementation: pinCheck(settledValue(pins)),
   };
   if (!basics.implementation.ok) {
     return issue(unreadQuote(basics));
@@ -519,12 +487,7 @@ export function tapeoutTransaction(quote: TapeoutQuote): TapeoutTransaction {
       `This tape-out is not ready to sign: ${quote.blockers.join(" ")}`,
     );
   }
-  const age = Date.now() - quote.issuedAt;
-  if (age > QUOTE_MAX_AGE_MS) {
-    throw new RangeError(
-      `This quote is ${Math.round(age / 1_000)} s old, older than ${QUOTE_MAX_AGE_MS / 1_000} s. Quote again right before sending, so the fee, the gas and TapeOut's contracts are checked again.`,
-    );
-  }
+  assertFreshQuote(quote.issuedAt);
   return Object.freeze({
     chainId: X_LAYER.chainId,
     from: quote.from,
@@ -548,22 +511,13 @@ export async function confirmTapeout(
   options: ConfirmTapeoutOptions,
 ): Promise<TapeoutConfirmation> {
   const { quote, signal, txHash } = options;
-  if (!TX_HASH.test(txHash)) {
-    throw new RangeError(
-      `txHash must be a 32-byte 0x-prefixed hex hash, got "${txHash}"`,
-    );
-  }
+  assertTxHash(txHash);
   if (!quote.ready || quote.fee === null || quote.expectedInfo === null) {
     throw new RangeError(
       "confirmTapeout needs the ready quote the transaction was built from",
     );
   }
-  const timeoutMs = options.timeoutMs ?? DEFAULT_CONFIRM_TIMEOUT_MS;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new RangeError(
-      `timeoutMs must be a positive number of milliseconds, got ${timeoutMs}`,
-    );
-  }
+  const timeoutMs = confirmTimeout(options.timeoutMs);
   const expected = expectation(
     quote,
     quote.fee,
@@ -575,19 +529,22 @@ export async function confirmTapeout(
     allowLocalFork: options.allowLocalFork,
     signal,
   });
-  if (session.network !== quote.network) {
-    throw new RangeError(
-      `The quote was taken through ${placeOf(quote.network)}, but these RPC endpoints are ${placeOf(session.network)}'s; confirm it where it was quoted.`,
-    );
-  }
+  assertSameNetwork(quote.network, session.network);
 
-  const waited = await waitForReceipt(session, txHash, timeoutMs, signal);
+  const waited = await waitForReceipt(
+    session,
+    txHash,
+    timeoutMs,
+    signal,
+    TAPEOUT_REVERT_WORDS.subject,
+  );
   if (!("receipt" in waited)) {
     return {
       status: "PENDING",
       network: session.network,
       txHash,
       reason: waited.reason,
+      cause: waited.cause,
     };
   }
   return confirmMined(session, expected, txHash, waited.receipt);
@@ -600,7 +557,7 @@ export async function confirmTapeout(
  * and the wallet's transistors there, and the dry run and gas estimate there.
  */
 async function readProcessor(
-  { reader, request }: ChainSession,
+  { network, reader, request }: ChainSession,
   cpu: Address,
   from: Address,
   data: Hex,
@@ -641,8 +598,8 @@ async function readProcessor(
     [from]: { balance: numberToHex(fee + DRY_RUN_HEADROOM_WEI) },
   };
   const [nand, latch, dryRun, estimate] = await Promise.all([
-    balanceOf(request, transistors, from, NAND_TOKEN_ID),
-    balanceOf(request, transistors, from, LATCH_TOKEN_ID),
+    transistorBalance(request, transistors, from, NAND_TOKEN_ID),
+    transistorBalance(request, transistors, from, LATCH_TOKEN_ID),
     simulate(
       () => request("eth_call", [call, "latest", overrides]),
       (result) =>
@@ -653,55 +610,18 @@ async function readProcessor(
             data: hexResult(result, "the tapeout dry run"),
           }),
         ),
+      network,
     ),
     simulate(
       () => request("eth_estimateGas", [call, "latest", overrides]),
       (result) => quantity(result, "eth_estimateGas"),
+      network,
     ),
   ]);
   return {
     codeHash,
     details: { name, fee, held: { nand, latch }, dryRun, estimate },
   };
-}
-
-/** A dry run's outcome: its value, or the chain's verdict when it reverted. No RPC answering still rejects. */
-async function simulate(
-  send: () => Promise<unknown>,
-  read: (result: unknown) => bigint,
-): Promise<Simulation> {
-  let result: unknown;
-  try {
-    result = await send();
-  } catch (error) {
-    if (!isChainVerdict(error)) throw error;
-    return { ok: false, error: explainChainError(error) };
-  }
-  return { ok: true, value: read(result) };
-}
-
-function balanceOf(
-  request: ChainSession["request"],
-  transistors: Address,
-  account: Address,
-  tokenId: bigint,
-): Promise<bigint> {
-  return callView(
-    request,
-    transistors,
-    encodeFunctionData({
-      abi: transistorsAbi,
-      functionName: "balanceOf",
-      args: [account, tokenId],
-    }),
-    "balanceOf",
-    (result) =>
-      decodeFunctionResult({
-        abi: transistorsAbi,
-        functionName: "balanceOf",
-        data: result,
-      }),
-  );
 }
 
 /**
@@ -758,76 +678,6 @@ async function loadChild(
   }
 }
 
-/** The factory's implementation slot, both beacons' implementation() and the circuits code hash, at `block`. */
-async function readPins(
-  request: ChainSession["request"],
-  block: BlockTag,
-): Promise<ImplementationPins> {
-  const implementation = (beacon: Address): Promise<Address> =>
-    callView(
-      request,
-      beacon,
-      encodeFunctionData({ abi: beaconAbi, functionName: "implementation" }),
-      "implementation",
-      (result) =>
-        decodeFunctionResult({
-          abi: beaconAbi,
-          functionName: "implementation",
-          data: result,
-        }),
-      block,
-    );
-  const [slot, circuitsImplementation, transistorsImplementation] =
-    await Promise.all([
-      request("eth_getStorageAt", [
-        X_LAYER.factory,
-        EIP1967_IMPLEMENTATION_SLOT,
-        block,
-      ]),
-      implementation(TAPEOUT_BEACONS.circuits),
-      implementation(TAPEOUT_BEACONS.transistors),
-    ]);
-  return {
-    factoryImplementation: slotAddress(slot),
-    transistorsImplementation,
-    circuitsImplementation,
-    circuitsCodeHash: await readCodeHash(
-      request,
-      circuitsImplementation,
-      block,
-    ),
-  };
-}
-
-async function readCodeHash(
-  request: ChainSession["request"],
-  address: Address,
-  block: BlockTag,
-): Promise<Hex> {
-  const code = await request("eth_getCode", [address, block]);
-  return keccak256(hexResult(code, "eth_getCode"));
-}
-
-/** The address an EIP-1967 slot holds: its low 160 bits, as the proxy reads them. */
-function slotAddress(word: unknown): Address {
-  const value = quantity(word, "eth_getStorageAt") & ADDRESS_MASK;
-  return getAddress(`0x${value.toString(16).padStart(40, "0")}`);
-}
-
-function pinDifferences(actual: ImplementationPins): string[] {
-  const fields: [keyof ImplementationPins, string][] = [
-    ["factoryImplementation", "the factory implementation"],
-    ["transistorsImplementation", "the transistors implementation"],
-    ["circuitsImplementation", "the circuits implementation"],
-    ["circuitsCodeHash", "the circuits code hash"],
-  ];
-  return fields.flatMap(([field, what]) =>
-    sameHex(actual[field], PINNED_IMPLEMENTATIONS[field])
-      ? []
-      : [`${what} is ${actual[field]}, not ${PINNED_IMPLEMENTATIONS[field]}`],
-  );
-}
-
 /** The one line of copy for a processor whose code is not TapeOut's processor proxy, or none. */
 function processorCodeDifference(
   cpu: Address,
@@ -860,12 +710,14 @@ function unreadQuote(basics: QuoteBasics): TapeoutQuote {
   return {
     ...facts,
     ready: false,
-    blockers: [implementationBlocker(basics)],
+    blockers: [
+      pinsChangedBlocker(
+        basics.network,
+        basics.implementation.actual,
+        "Publishing",
+      ),
+    ],
   };
-}
-
-function implementationBlocker(basics: QuoteBasics): string {
-  return `TapeOut's contracts on ${placeOf(basics.network)} have changed since GateQuest reviewed them: ${pinDifferences(basics.implementation.actual).join("; ")}. Publishing stays off until the new code has been reviewed.`;
 }
 
 /**
@@ -999,32 +851,6 @@ interface Expectation {
     | { notEvaluatedBecause: string };
 }
 
-interface ReceiptLog {
-  address: Address;
-  topics: Hex[];
-  data: Hex;
-}
-
-interface MinedReceipt {
-  succeeded: boolean;
-  blockNumber: bigint;
-  gasUsed: bigint;
-  effectiveGasPrice: bigint;
-  /** OP Stack L1 data fee; anvil's receipts have none. */
-  l1Fee: bigint;
-  /** The receipt carries a non-zero operatorFeeScalar or operatorFeeConstant, which OP Stack nodes add only then. */
-  chargedOperatorFee: boolean;
-  logs: ReceiptLog[];
-}
-
-interface MinedTransaction {
-  from: Address;
-  to: Address | null;
-  input: Hex;
-  value: bigint;
-  gas: bigint;
-}
-
 interface TapedOutEvent {
   circuitId: bigint;
   author: Address;
@@ -1037,10 +863,6 @@ interface CircuitEvents {
   /** Transfers from the zero address: circuit NFTs minted. */
   mints: { to: Address; tokenId: bigint }[];
 }
-
-type ReceiptWait = { receipt: MinedReceipt } | { reason: string };
-
-type BlockTag = "latest" | Hex;
 
 /** Checks a confirmation's expectedTruthTable against the quote: required when it is used, refused when not. */
 function expectation(
@@ -1087,71 +909,6 @@ function whyNotEvaluated(info: CircuitInfo, nIn: number): string | undefined {
   return undefined;
 }
 
-/**
- * Polls eth_getTransactionReceipt, waiting longer between polls each time, until a receipt comes
- * back. timeoutMs is a deadline: a poll still in flight when it passes is cancelled. Without a
- * receipt the result is the reason the tape-out is not confirmed yet, never a thrown error, since
- * the transaction has been sent and may still be mined.
- */
-async function waitForReceipt(
-  { network, request }: ChainSession,
-  txHash: Hex,
-  timeoutMs: number,
-  signal: AbortSignal | undefined,
-): Promise<ReceiptWait> {
-  const expired = AbortSignal.timeout(timeoutMs);
-  const stop =
-    signal === undefined ? expired : AbortSignal.any([signal, expired]);
-  const deadline = Date.now() + timeoutMs;
-  const place = placeOf(network);
-  const sent = `Your tape-out was sent (tx ${shortHash(txHash)}), but`;
-  const cancelled = `${sent} checking on it was cancelled before ${place} answered. It may already be mined: check again, and don't send it a second time.`;
-  let delay = FIRST_POLL_DELAY_MS;
-  let answered = false;
-  for (;;) {
-    const poll = await settle(
-      request("eth_getTransactionReceipt", [txHash], {
-        signal: stop,
-        timeoutMs: Math.max(
-          1,
-          Math.min(deadline - Date.now(), DEFAULT_RPC_TIMEOUT_MS),
-        ),
-      }).then(parseReceipt),
-    );
-    if (poll.ok && poll.value !== null) return { receipt: poll.value };
-    if (poll.ok) answered = true;
-    else if (!(poll.error instanceof TapeoutChainError)) throw poll.error;
-    else if (!stop.aborted && !isPollFailure(poll.error)) {
-      return {
-        reason: `${sent} it can't be confirmed: ${explainChainError(poll.error).message} Check again, and don't send it a second time.`,
-      };
-    }
-    if (signal?.aborted) return { reason: cancelled };
-    const left = deadline - Date.now();
-    if (left <= 0 || expired.aborted) {
-      return {
-        reason: answered
-          ? `${sent} ${place} has not mined it within ${seconds(timeoutMs)}. It may still be mined, or the wallet may have dropped or replaced it: check again, and don't send it a second time.`
-          : `${sent} no ${place} RPC answered, so it can't be confirmed yet. Check again in a moment, and don't send it a second time.`,
-      };
-    }
-    // pause rejects only when stop fires, and the checks above then end the wait.
-    await settle(
-      pause(Math.min(delay, left), "eth_getTransactionReceipt", stop),
-    );
-    delay = Math.min(delay * 2, MAX_POLL_DELAY_MS);
-  }
-}
-
-/** An RPC that did not answer one poll; the next poll may get through. */
-function isPollFailure(error: TapeoutChainError): boolean {
-  return (
-    error.code === "RPC_UNAVAILABLE" ||
-    error.code === "RPC_TIMEOUT" ||
-    error.code === "RPC_ERROR"
-  );
-}
-
 /** Everything confirmTapeout checks once a receipt exists. It resolves whatever any read does. */
 async function confirmMined(
   session: ChainSession,
@@ -1159,20 +916,8 @@ async function confirmMined(
   txHash: Hex,
   receipt: MinedReceipt,
 ): Promise<FailedTapeout | PublishedTapeout> {
-  const [transaction, operatorFee] = await Promise.all([
-    settle(
-      session
-        .request("eth_getTransactionByHash", [txHash])
-        .then((value) => parseTransaction(value, txHash)),
-    ),
-    operatorFeeOf(session, receipt),
-  ]);
-  const charged =
-    operatorFee === null
-      ? null
-      : receipt.gasUsed * receipt.effectiveGasPrice +
-        receipt.l1Fee +
-        operatorFee;
+  const { transaction, charged } = await readMined(session, txHash, receipt);
+  const feePaidWei = feePaid(receipt, transaction, charged);
   const mined = {
     network: session.network,
     txHash,
@@ -1190,15 +935,19 @@ async function confirmMined(
   if (!receipt.succeeded) {
     return {
       ...failed,
-      feePaidWei: charged,
-      ...(await revertVerdict(session, expected, txHash, transaction, receipt)),
+      reverted: true,
+      feePaidWei,
+      ...(await revertVerdict(
+        session,
+        txHash,
+        transaction,
+        receipt,
+        (sent) => transactionProblems(expected, sent),
+        TAPEOUT_REVERT_WORDS,
+      )),
     };
   }
 
-  const feePaidWei =
-    transaction.ok && charged !== null
-      ? transaction.value.value + charged
-      : null;
   const events = circuitEvents(receipt.logs, expected.cpu);
   const tapedOut =
     events.tapedOut.find((event) => sameAddress(event.author, expected.from)) ??
@@ -1206,6 +955,7 @@ async function confirmMined(
   if (tapedOut === undefined) {
     return {
       ...failed,
+      reverted: false,
       feePaidWei,
       reason: `The transaction went through, but it taped out no circuit on processor ${shortAddress(expected.cpu)}, so it is not the tape-out this quote prepared.`,
       error: null,
@@ -1217,7 +967,7 @@ async function confirmMined(
     readCircuitBack(session, expected, tapedOut.circuitId, receipt.blockNumber),
   ]);
   const checks = [
-    transactionCheck(expected, txHash, transaction, placeOf(session.network)),
+    transactionCheck(expected, txHash, transaction, session.network),
     implementation,
     eventsCheck(expected, events, tapedOut),
     ...readBack.checks,
@@ -1242,119 +992,6 @@ function publishedStatus(
   return checks.some((check) => check.outcome === "skipped")
     ? "PUBLISHED_STORED"
     : "PUBLISHED_VERIFIED";
-}
-
-/**
- * The OP Stack operator fee the receipt's sender was charged, priced by the GasPriceOracle at the
- * receipt's block; 0 when the receipt reports none, and null when it could not be priced.
- */
-async function operatorFeeOf(
-  { request }: ChainSession,
-  receipt: MinedReceipt,
-): Promise<bigint | null> {
-  if (!receipt.chargedOperatorFee) return 0n;
-  const fee = await settle(
-    callView(
-      request,
-      GAS_PRICE_ORACLE,
-      encodeFunctionData({
-        abi: gasPriceOracleAbi,
-        functionName: "getOperatorFee",
-        args: [receipt.gasUsed],
-      }),
-      "getOperatorFee",
-      (result) =>
-        decodeFunctionResult({
-          abi: gasPriceOracleAbi,
-          functionName: "getOperatorFee",
-          data: result,
-        }),
-      numberToHex(receipt.blockNumber),
-    ),
-  );
-  return fee.ok ? fee.value : null;
-}
-
-/** Why a reverted transaction published nothing, starting with whether it is the quoted tape-out at all. */
-async function revertVerdict(
-  session: ChainSession,
-  expected: Expectation,
-  txHash: Hex,
-  transaction: Settled<MinedTransaction>,
-  receipt: MinedReceipt,
-): Promise<{ reason: string; error: ChainErrorExplanation | null }> {
-  if (!transaction.ok) {
-    return {
-      reason: `Transaction ${shortHash(txHash)} reverted, so it published nothing. It could not be read back, so whether it was this quote's tape-out, and why it reverted, are not known: ${readFailure(transaction.error, placeOf(session.network))}`,
-      error: null,
-    };
-  }
-  const problems = transactionProblems(expected, transaction.value);
-  if (problems.length > 0) {
-    return {
-      reason: `Transaction ${shortHash(txHash)} is not the tape-out this quote prepared: ${problems.join("; ")}. It reverted, so it published nothing.`,
-      error: null,
-    };
-  }
-  return explainRevert(session, transaction.value, receipt);
-}
-
-/**
- * Why a mined tape-out reverted. A receipt has no revert reason, so the transaction is replayed
- * with eth_call on the state of the block before, from the same sender with a balance override.
- * A replay that does not revert means the block the transaction landed in changed something it
- * relied on. Running out of gas is read from the receipt instead, since a replay without the
- * transaction's gas limit would not run out.
- */
-async function explainRevert(
-  { network, request }: ChainSession,
-  transaction: MinedTransaction,
-  receipt: MinedReceipt,
-): Promise<{ reason: string; error: ChainErrorExplanation | null }> {
-  const lead =
-    "The tape-out reverted, so nothing was published and its value stayed in the wallet; only gas was spent.";
-  // An out-of-gas inside the processor's delegatecall leaves the proxy 1/64 of the gas to revert with.
-  if (receipt.gasUsed * 64n >= transaction.gas * 63n) {
-    return {
-      reason: `${lead} It ran out of gas: it used ${receipt.gasUsed} of its ${transaction.gas} gas limit.`,
-      error: null,
-    };
-  }
-  const replay = await settle(
-    request("eth_call", [
-      {
-        from: transaction.from,
-        to: transaction.to,
-        data: transaction.input,
-        value: numberToHex(transaction.value),
-      },
-      numberToHex(receipt.blockNumber - 1n),
-      {
-        [transaction.from]: {
-          balance: numberToHex(transaction.value + DRY_RUN_HEADROOM_WEI),
-        },
-      },
-    ]),
-  );
-  if (replay.ok) {
-    return {
-      reason: `${lead} Replayed on the block before, it did not revert, so a transaction earlier in its own block changed something it relied on.`,
-      error: null,
-    };
-  }
-  if (isChainVerdict(replay.error)) {
-    const explanation = explainChainError(replay.error);
-    return { reason: `${lead} ${explanation.message}`, error: explanation };
-  }
-  const place = placeOf(network);
-  return {
-    reason:
-      replay.error instanceof TapeoutChainError &&
-      replay.error.code === "ABORTED"
-        ? `${lead} Its cause was not read: the check was cancelled before ${place} answered a replay of it.`
-        : `${lead} Its cause could not be read: ${place} did not answer a replay of it.`,
-    error: null,
-  };
 }
 
 /** TapedOut and mint events from `cpu`. Logs from any other address, look-alikes included, are ignored. */
@@ -1401,33 +1038,29 @@ function transactionProblems(
   expected: Expectation,
   transaction: MinedTransaction,
 ): string[] {
-  return [
-    sameAddress(transaction.from, expected.from)
-      ? undefined
-      : `it was sent by ${transaction.from}, not by the quoted wallet ${expected.from}`,
-    transaction.to !== null && sameAddress(transaction.to, expected.cpu)
-      ? undefined
-      : `it was sent to ${transaction.to ?? "no address"}, not to processor ${expected.cpu}`,
-    sameHex(transaction.input, expected.calldata)
-      ? undefined
-      : "its calldata is not the quoted tapeout call",
-    transaction.value === expected.fee
-      ? undefined
-      : `it carried ${transaction.value} wei instead of the quoted TAPEOUT_FEE of ${expected.fee} wei`,
-  ].filter((problem) => problem !== undefined);
+  return quotedCallProblems(
+    {
+      from: expected.from,
+      to: expected.cpu,
+      data: expected.calldata,
+      value: expected.fee,
+    },
+    TAPEOUT_CALL_WORDS,
+    transaction,
+  );
 }
 
 function transactionCheck(
   expected: Expectation,
   txHash: Hex,
   transaction: Settled<MinedTransaction>,
-  place: string,
+  network: ChainNetwork,
 ): ConfirmCheck {
   if (!transaction.ok) {
     return {
       id: "transaction",
       outcome: "fail",
-      detail: `Transaction ${shortHash(txHash)} could not be read back, so it was not compared with the quote: ${readFailure(transaction.error, place)}`,
+      detail: `Transaction ${shortHash(txHash)} could not be read back, so it was not compared with the quote: ${readFailure(transaction.error, network)}`,
     };
   }
   const problems = transactionProblems(expected, transaction.value);
@@ -1435,7 +1068,7 @@ function transactionCheck(
     ? {
         id: "transaction",
         outcome: "pass",
-        detail: `${shortAddress(expected.from)} sent the quoted tapeout call to processor ${shortAddress(expected.cpu)} with exactly TAPEOUT_FEE.`,
+        detail: `${shortAddress(expected.from)} sent the quoted tapeout call to processor ${shortAddress(expected.cpu)} with exactly the publishing fee, ${okbWords(expected.fee)}.`,
       }
     : {
         id: "transaction",
@@ -1465,7 +1098,7 @@ async function implementationCheck(
         "TapeOut's implementations",
         read.error,
         block,
-        placeOf(network),
+        network,
       ),
     };
   }
@@ -1478,12 +1111,12 @@ async function implementationCheck(
     ? {
         id: "implementation",
         outcome: "pass",
-        detail: `At block ${block}, TapeOut's factory, both beacons and processor ${shortAddress(cpu)} run the code GateQuest reviewed.`,
+        detail: `At block ${blockWords(block)}, TapeOut's factory, both beacons and processor ${shortAddress(cpu)} run the code GateQuest reviewed.`,
       }
     : {
         id: "implementation",
         outcome: "fail",
-        detail: `At block ${block}, TapeOut's contracts are not the ones GateQuest reviewed: ${differences.join("; ")}.`,
+        detail: `At block ${blockWords(block)}, TapeOut's contracts are not the ones GateQuest reviewed: ${differences.join("; ")}.`,
       };
 }
 
@@ -1503,7 +1136,7 @@ function eventsCheck(
     tapedOut.gateCount === expected.info.gateCount &&
     tapedOut.nState === expected.info.nState
       ? undefined
-      : `TapedOut reports gateCount ${tapedOut.gateCount} and nState ${tapedOut.nState}, where the quote expected ${expected.info.gateCount} and ${expected.info.nState}`,
+      : `TapedOut reports ${counted(tapedOut.gateCount, "gate")} and ${counted(tapedOut.nState, "state bit")}, where the quote expected ${counted(expected.info.gateCount, "gate")} and ${counted(expected.info.nState, "state bit")}`,
     events.mints.some(
       (mint) => mint.tokenId === circuitId && sameAddress(mint.to, author),
     )
@@ -1514,7 +1147,7 @@ function eventsCheck(
     ? {
         id: "events",
         outcome: "pass",
-        detail: `Processor ${shortAddress(expected.cpu)} emitted TapedOut for circuit #${circuitId} (gateCount ${tapedOut.gateCount}, nState ${tapedOut.nState}) and minted it to ${shortAddress(author)}.`,
+        detail: `Processor ${shortAddress(expected.cpu)} emitted TapedOut for circuit #${circuitId} (${counted(tapedOut.gateCount, "gate")}, ${counted(tapedOut.nState, "state bit")}) and minted it to ${shortAddress(author)}.`,
       }
     : {
         id: "events",
@@ -1533,7 +1166,6 @@ async function readCircuitBack(
   circuitId: bigint,
   block: bigint,
 ): Promise<{ checks: ConfirmCheck[]; evaluations: ChainEvaluation[] }> {
-  const place = placeOf(network);
   const ref = { cpu: expected.cpu, id: circuitId };
   const tag = numberToHex(block);
   const { evaluation: plan } = expected;
@@ -1583,10 +1215,10 @@ async function readCircuitBack(
   ]);
   return {
     checks: [
-      netlistCheck(netlist, expected, circuitId, block, place),
-      circuitInfoCheck(info, expected, circuitId, block, place),
+      netlistCheck(netlist, expected, circuitId, block, network),
+      circuitInfoCheck(info, expected, circuitId, block, network),
       "table" in plan
-        ? evaluationCheck(evaluation, plan.table, circuitId, block, place)
+        ? evaluationCheck(evaluation, plan.table, circuitId, block, network)
         : {
             id: "evaluation",
             outcome: "skipped",
@@ -1602,17 +1234,17 @@ function netlistCheck(
   expected: Expectation,
   circuitId: bigint,
   block: bigint,
-  place: string,
+  network: ChainNetwork,
 ): ConfirmCheck {
   if (result.status === "rejected") {
     return {
       id: "netlist",
       outcome: "fail",
       detail: unreadDetail(
-        `netlist(${circuitId})`,
+        `Circuit #${circuitId}'s netlist`,
         result.reason,
         block,
-        place,
+        network,
       ),
     };
   }
@@ -1626,12 +1258,12 @@ function netlistCheck(
     ? {
         id: "netlist",
         outcome: "pass",
-        detail: `netlist(${circuitId}) at block ${block} returned exactly the ${quoted.length} bytes that were quoted.`,
+        detail: `The netlist read back at block ${blockWords(block)} is exactly the ${quoted.length} bytes that were quoted.`,
       }
     : {
         id: "netlist",
         outcome: "fail",
-        detail: `netlist(${circuitId}) at block ${block} returned ${stored.length} bytes that differ from the ${quoted.length} quoted, first at byte ${firstDifference}.`,
+        detail: `The netlist read back at block ${blockWords(block)} is ${stored.length} bytes that differ from the ${quoted.length} quoted, first at byte ${firstDifference}.`,
       };
 }
 
@@ -1640,17 +1272,17 @@ function circuitInfoCheck(
   expected: Expectation,
   circuitId: bigint,
   block: bigint,
-  place: string,
+  network: ChainNetwork,
 ): ConfirmCheck {
   if (result.status === "rejected") {
     return {
       id: "circuitInfo",
       outcome: "fail",
       detail: unreadDetail(
-        `circuitInfo(${circuitId})`,
+        `Circuit #${circuitId}'s pin and gate counts`,
         result.reason,
         block,
-        place,
+        network,
       ),
     };
   }
@@ -1660,12 +1292,12 @@ function circuitInfoCheck(
     ? {
         id: "circuitInfo",
         outcome: "pass",
-        detail: `circuitInfo(${circuitId}) at block ${block} is ${stored}, as quoted.`,
+        detail: `The pin and gate counts read back at block ${blockWords(block)} are ${stored}, as quoted.`,
       }
     : {
         id: "circuitInfo",
         outcome: "fail",
-        detail: `circuitInfo(${circuitId}) at block ${block} is ${stored}, but the quote expected ${quoted}.`,
+        detail: `The pin and gate counts read back at block ${blockWords(block)} are ${stored}, but the quote expected ${quoted}.`,
       };
 }
 
@@ -1674,15 +1306,16 @@ function evaluationCheck(
   table: readonly (readonly Bit[])[],
   circuitId: bigint,
   block: bigint,
-  place: string,
+  network: ChainNetwork,
 ): ConfirmCheck {
+  const place = placeOf(network);
   if (result.status === "rejected") {
     return {
       id: "evaluation",
       outcome: "fail",
       detail: notVisibleYet(result.reason)
-        ? `Circuit #${circuitId} is not visible on the RPC node at block ${block} yet, so it was not evaluated. Check again in a moment.`
-        : `Circuit #${circuitId} could not be evaluated on ${place} at block ${block}: ${readFailure(result.reason, place)}`,
+        ? `Circuit #${circuitId} is not visible on the RPC node at block ${blockWords(block)} yet, so it was not evaluated. Check again in a moment.`
+        : `Circuit #${circuitId} could not be evaluated on ${place} at block ${blockWords(block)}: ${readFailure(result.reason, network)}`,
     };
   }
   const evaluations = result.value;
@@ -1692,7 +1325,7 @@ function evaluationCheck(
     return {
       id: "evaluation",
       outcome: "fail",
-      detail: `${capitalized(place)} returned ${rows} at block ${block}, where the expected truth table has ${table.length}.`,
+      detail: `${capitalized(place)} returned ${rows} at block ${blockWords(block)}, where the expected truth table has ${table.length}.`,
     };
   }
   const mismatches = evaluations.flatMap((evaluation, row) =>
@@ -1705,209 +1338,17 @@ function evaluationCheck(
     return {
       id: "evaluation",
       outcome: "pass",
-      detail: `${capitalized(place)} evaluated all ${rows} at block ${block}, and every one matches the expected truth table.`,
+      detail: `${capitalized(place)} evaluated all ${rows} at block ${blockWords(block)}, and every one matches the expected truth table.`,
     };
   }
   return {
     id: "evaluation",
     outcome: "fail",
-    detail: `${capitalized(place)}'s outputs at block ${block} differ from the expected truth table in ${counted(mismatches.length, "row")} of ${evaluations.length}; for inputs ${first.evaluation.packedInput} it gave [${first.evaluation.outputs.join(", ")}] where [${first.expected.join(", ")}] was expected.`,
+    detail: `${capitalized(place)}'s outputs at block ${blockWords(block)} differ from the expected truth table in ${counted(mismatches.length, "row")} of ${evaluations.length}; for inputs ${first.evaluation.packedInput} it gave [${first.evaluation.outputs.join(", ")}] where [${first.expected.join(", ")}] was expected.`,
   };
-}
-
-/** A check's detail when what it compares could not be read at `block`. */
-function unreadDetail(
-  subject: string,
-  error: unknown,
-  block: bigint,
-  place: string,
-): string {
-  return notVisibleYet(error)
-    ? `${subject} is not visible on the RPC node at block ${block} yet. Check again in a moment.`
-    : `${subject} could not be read at block ${block}: ${readFailure(error, place)}`;
-}
-
-/**
- * A read pinned to the receipt's block that came back empty, or that the node refused for not
- * having the block: the node serving the read is behind the one that served the receipt.
- */
-function notVisibleYet(error: unknown): boolean {
-  return (
-    error instanceof TapeoutChainError &&
-    (error.code === "CIRCUIT_NOT_FOUND" ||
-      (error.code === "RPC_ERROR" && BLOCK_NOT_SERVED.test(error.message)))
-  );
-}
-
-/** Why a read behind a check failed, in plain copy that ends with what to do. */
-function readFailure(error: unknown, place: string): string {
-  if (error instanceof TapeoutChainError) {
-    switch (error.code) {
-      case "ABORTED":
-        return "the check was cancelled. Check again.";
-      case "RPC_TIMEOUT":
-      case "RPC_UNAVAILABLE":
-        return `no ${place} RPC answered. Check again in a moment.`;
-      case "RPC_ERROR":
-        return `the ${place} RPC node answered with an error. Check again in a moment.`;
-      default:
-        break;
-    }
-  }
-  return explainChainError(error).message;
-}
-
-// ------------------------------------------------------------------------------------ RPC parsing
-
-function parseReceipt(value: unknown): MinedReceipt | null {
-  if (value === null) return null;
-  const what = "eth_getTransactionReceipt";
-  const receipt = record(value, what);
-  return {
-    succeeded: quantity(receipt.status, `${what} status`) === 1n,
-    blockNumber: quantity(receipt.blockNumber, `${what} blockNumber`),
-    gasUsed: quantity(receipt.gasUsed, `${what} gasUsed`),
-    effectiveGasPrice: quantity(
-      receipt.effectiveGasPrice,
-      `${what} effectiveGasPrice`,
-    ),
-    l1Fee: optionalQuantity(receipt.l1Fee, `${what} l1Fee`),
-    chargedOperatorFee:
-      optionalQuantity(receipt.operatorFeeScalar, `${what} operatorFeeScalar`) >
-        0n ||
-      optionalQuantity(
-        receipt.operatorFeeConstant,
-        `${what} operatorFeeConstant`,
-      ) > 0n,
-    logs: receiptLogs(receipt.logs),
-  };
-}
-
-function optionalQuantity(value: unknown, what: string): bigint {
-  return value === undefined || value === null ? 0n : quantity(value, what);
-}
-
-function receiptLogs(value: unknown): ReceiptLog[] {
-  if (!Array.isArray(value)) {
-    throw new TapeoutChainError(
-      "RPC_ERROR",
-      "eth_getTransactionReceipt returned a receipt without a logs list",
-    );
-  }
-  return value.map((entry): ReceiptLog => {
-    const log = record(entry, "a receipt log");
-    const { topics } = log;
-    if (
-      !Array.isArray(topics) ||
-      !topics.every(isHexData) ||
-      !isHexData(log.data)
-    ) {
-      throw new TapeoutChainError(
-        "RPC_ERROR",
-        "eth_getTransactionReceipt returned a log without hex topics and data",
-      );
-    }
-    return {
-      address: addressField(log.address, "a receipt log address"),
-      topics,
-      data: log.data,
-    };
-  });
-}
-
-function parseTransaction(value: unknown, txHash: Hex): MinedTransaction {
-  if (value === null) {
-    throw new TapeoutChainError(
-      "RPC_ERROR",
-      `eth_getTransactionByHash knows no transaction ${txHash}, though its receipt exists`,
-    );
-  }
-  const what = "eth_getTransactionByHash";
-  const transaction = record(value, what);
-  return {
-    from: addressField(transaction.from, `${what} from`),
-    to:
-      transaction.to === null
-        ? null
-        : addressField(transaction.to, `${what} to`),
-    input: hexResult(transaction.input, `${what} input`),
-    value: quantity(transaction.value, `${what} value`),
-    gas: quantity(transaction.gas, `${what} gas`),
-  };
-}
-
-function record(value: unknown, what: string): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw new TapeoutChainError(
-      "RPC_ERROR",
-      `${what} returned ${JSON.stringify(value)}, not an object`,
-    );
-  }
-  return value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function addressField(value: unknown, what: string): Address {
-  if (typeof value !== "string" || !isAddress(value, { strict: false })) {
-    throw new TapeoutChainError(
-      "RPC_ERROR",
-      `${what} is ${JSON.stringify(value)}, not an address`,
-    );
-  }
-  return getAddress(value);
-}
-
-function hexResult(value: unknown, what: string): Hex {
-  if (!isHexData(value)) {
-    throw new TapeoutChainError(
-      "RPC_ERROR",
-      `${what} returned something other than hex bytes`,
-    );
-  }
-  return value;
 }
 
 // ---------------------------------------------------------------------------------------- helpers
-
-/** eth_call at `block` (the latest one by default), decoded; `what` names the read in errors. */
-async function callView<T>(
-  request: ChainSession["request"],
-  to: Address,
-  data: Hex,
-  what: string,
-  decode: (result: Hex) => T,
-  block: BlockTag = "latest",
-): Promise<T> {
-  const result = hexResult(
-    await request("eth_call", [{ to, data }, block]),
-    what,
-  );
-  return decodeResult(what, () => decode(result));
-}
-
-/** A revert or another answer about the call itself, as opposed to an RPC that did not answer. */
-function isChainVerdict(error: unknown): error is TapeoutChainError {
-  return (
-    error instanceof TapeoutChainError && !TRANSPORT_FAILURES.has(error.code)
-  );
-}
-
-async function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
-  try {
-    return { ok: true, value: await promise };
-  } catch (error) {
-    return { ok: false, error };
-  }
-}
-
-/** The value of a settled read, or its failure thrown again. */
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-  if (result.status === "rejected") throw result.reason;
-  return result.value;
-}
 
 function tapeoutCalldata(bytes: Hex, nIn: number, nOut: number): Hex {
   return encodeFunctionData({
@@ -1915,10 +1356,6 @@ function tapeoutCalldata(bytes: Hex, nIn: number, nOut: number): Hex {
     functionName: "tapeout",
     args: [bytes, nIn, nOut],
   });
-}
-
-function withMargin(estimate: bigint): bigint {
-  return estimate + (estimate * GAS_MARGIN_PERCENT + 99n) / 100n;
 }
 
 function countElements(elements: readonly Element[]): TapeoutQuote["counts"] {
@@ -2016,34 +1453,7 @@ function sameBits(
 }
 
 function describeInfo(info: CircuitInfo): string {
-  return `(nIn ${info.nIn}, nOut ${info.nOut}, nState ${info.nState}, gateCount ${info.gateCount})`;
-}
-
-/** Freezes an object and everything reachable from it, so a frozen quote cannot be edited in place. */
-function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) deepFreeze(child);
-  }
-  return value;
-}
-
-/** Where a result came from, in copy: X Layer, or a local fork of it. */
-function placeOf(network: ChainNetwork): string {
-  return network === "local-fork" ? "the local fork of X Layer" : X_LAYER.name;
-}
-
-function capitalized(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
-function checksummed(address: Address, field: string): Address {
-  if (!isAddress(address, { strict: false })) {
-    throw new RangeError(
-      `${field} must be a 20-byte hex address, got "${address}"`,
-    );
-  }
-  return getAddress(address);
+  return `${counted(info.nIn, "input")}, ${counted(info.nOut, "output")}, ${counted(info.nState, "state bit")} and ${counted(info.gateCount, "gate")}`;
 }
 
 function assertU32(value: number, field: string): void {
@@ -2052,29 +1462,4 @@ function assertU32(value: number, field: string): void {
       `${field} must be an integer from 0 to ${MAX_U32}, got ${value}`,
     );
   }
-}
-
-function sameAddress(a: Address, b: Address): boolean {
-  return a.toLowerCase() === b.toLowerCase();
-}
-
-function sameHex(a: Hex, b: Hex): boolean {
-  return a.toLowerCase() === b.toLowerCase();
-}
-
-function shortAddress(address: Address): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
-
-function shortHash(hash: Hex): string {
-  return `${hash.slice(0, 10)}…${hash.slice(-6)}`;
-}
-
-/** 600 -> "0.6 s", 120000 -> "120 s". */
-function seconds(ms: number): string {
-  return `${Number((ms / 1_000).toFixed(1))} s`;
-}
-
-function counted(count: number | bigint, noun: string): string {
-  return `${count} ${noun}${count === 1 || count === 1n ? "" : "s"}`;
 }

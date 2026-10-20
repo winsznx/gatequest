@@ -2,6 +2,7 @@ import { type Address, circuitsAbi, type Hex } from "@gatequest/tapeout";
 import { encodeFunctionData, numberToHex } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checkSentTransaction,
   connectWallet,
   discoverWallets,
   type Eip1193Provider,
@@ -9,6 +10,7 @@ import {
   explainWalletError,
   type PreparedTransaction,
   sendPreparedTransaction,
+  sentCheckError,
   WalletError,
   type WalletErrorCode,
 } from "./wallet";
@@ -88,9 +90,9 @@ const COPY: Record<WalletErrorCode, string> = {
   INVALID_TRANSACTION:
     "This transaction wasn't prepared correctly, so GateQuest didn't hand it to your wallet. Nothing was sent.",
   SENT_ON_OTHER_CHAIN:
-    "Your wallet sent this transaction on another network, not X Layer, so it publishes nothing on X Layer. Check your wallet's activity to see what it did there before you try again.",
+    "Your wallet reports that it sent this transaction on another network, not X Layer. GateQuest looks for it on X Layer before it offers to send anything again.",
   SENT_ALTERED:
-    "Your wallet sent a transaction that differs from the one GateQuest prepared. Check your wallet's activity before you try again.",
+    "Your wallet reports that it sent a transaction that differs from the one GateQuest prepared. GateQuest looks for it on X Layer before it offers to send anything again.",
   UNKNOWN:
     "Your wallet reported a problem. Check its activity list before you try again, in case the request went through.",
 };
@@ -117,6 +119,10 @@ interface FakeWalletOptions {
   alters?: { to?: Address; data?: Hex; value?: Hex };
   /** Answers eth_getTransactionByHash with null, as a wallet whose node has not seen the transaction yet. */
   forgetsTransactions?: boolean;
+  /** Never answers eth_getTransactionByHash, as a wallet whose node is stuck. */
+  hangsOnLookup?: boolean;
+  /** Leaves chainId out of the transactions it reports, as some wallets do. */
+  omitsChainId?: boolean;
   /** Errors to reject with instead of answering, by method. */
   failures?: Readonly<Record<string, Error>>;
 }
@@ -163,6 +169,7 @@ class FakeWallet implements Eip1193Provider {
       case "eth_sendTransaction":
         return this.sign(args.params);
       case "eth_getTransactionByHash": {
+        if (this.options.hangsOnLookup) return new Promise(() => undefined);
         const hash: unknown = Array.isArray(args.params)
           ? args.params[0]
           : undefined;
@@ -191,7 +198,9 @@ class FakeWallet implements Eip1193Provider {
       to: "to" in fields ? fields.to : undefined,
       input: "data" in fields ? fields.data : undefined,
       value: "value" in fields ? fields.value : undefined,
-      chainId: numberToHex(this.chainId),
+      ...(this.options.omitsChainId
+        ? {}
+        : { chainId: numberToHex(this.chainId) }),
     });
     return hash;
   }
@@ -658,7 +667,7 @@ describe("sendPreparedTransaction", () => {
     expect(hash).toBe(TX_HASH);
   });
 
-  it("checks the chain and the selected account before the prompt, and where the transaction went after it", async () => {
+  it("checks the chain and the selected account before the prompt, and asks nothing after it", async () => {
     // #given
     const wallet = new FakeWallet({ chainId: X_LAYER_ID });
     // #when
@@ -668,8 +677,6 @@ describe("sendPreparedTransaction", () => {
       "eth_chainId",
       "eth_accounts",
       "eth_sendTransaction",
-      "eth_chainId",
-      "eth_getTransactionByHash",
     ]);
   });
 
@@ -757,34 +764,89 @@ describe("sendPreparedTransaction", () => {
     ).rejects.toMatchObject({ name: "WalletError", code: "UNKNOWN" });
   });
 
-  it("reports a transaction the wallet signed on another chain while its prompt was open, with its hash", async () => {
+  it("returns the hash of a transaction the wallet signed on another chain, which checkSentTransaction then reports", async () => {
     // #given a wallet the user switched to Base while it asked for the signature
     const wallet = new FakeWallet({
       chainId: X_LAYER_ID,
       switchesDuringPrompt: BASE_ID,
     });
-    // #when / #then
-    await expect(
-      sendPreparedTransaction(wallet, TAPEOUT),
-    ).rejects.toMatchObject({
-      name: "WalletError",
-      code: "SENT_ON_OTHER_CHAIN",
-      txHash: TX_HASH,
-      chainId: BASE_ID,
-    });
+    // #when
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    // #then
+    expect(hash).toBe(TX_HASH);
   });
+});
 
-  it("reports a transaction sent on another chain even when the wallet cannot look it up", async () => {
-    // #given
+describe("checkSentTransaction", () => {
+  it("reports a transaction whose own record names another chain, with its hash", async () => {
+    // #given a wallet the user switched to Base while it asked for the signature
     const wallet = new FakeWallet({
       chainId: X_LAYER_ID,
       switchesDuringPrompt: BASE_ID,
+    });
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT);
+    // #then
+    expect({ check, error: sentCheckError(check, hash) }).toMatchObject({
+      check: { kind: "other-chain", chainId: BASE_ID },
+      error: { code: "SENT_ON_OTHER_CHAIN", txHash: TX_HASH, chainId: BASE_ID },
+    });
+  });
+
+  it("ignores the chain the wallet is on now when its record names X Layer", async () => {
+    // #given a wallet that signed on X Layer, then was switched to Ethereum
+    const wallet = new FakeWallet({ chainId: X_LAYER_ID });
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    wallet.chainId = 1;
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT);
+    // #then
+    expect(check).toEqual({ kind: "as-prepared" });
+  });
+
+  it("leaves it to X Layer when the wallet can't look the transaction up, whatever chain it is on now", async () => {
+    // #given a wallet that looks hashes up on the chain it is on now, which the user changed
+    const wallet = new FakeWallet({
+      chainId: X_LAYER_ID,
       forgetsTransactions: true,
     });
-    // #when / #then
-    await expect(
-      sendPreparedTransaction(wallet, TAPEOUT),
-    ).rejects.toMatchObject({ code: "SENT_ON_OTHER_CHAIN", txHash: TX_HASH });
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    wallet.chainId = 1;
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT);
+    // #then
+    expect({ check, error: sentCheckError(check, hash) }).toEqual({
+      check: { kind: "unknown" },
+      error: null,
+    });
+  });
+
+  it("treats a wallet that doesn't answer in time as not knowing", async () => {
+    // #given
+    const wallet = new FakeWallet({
+      chainId: X_LAYER_ID,
+      hangsOnLookup: true,
+    });
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT, 20);
+    // #then
+    expect(check).toEqual({ kind: "unknown" });
+  });
+
+  it("treats a wallet that refuses the lookup as not knowing", async () => {
+    // #given
+    const wallet = new FakeWallet({
+      chainId: X_LAYER_ID,
+      failures: {
+        eth_getTransactionByHash: rpcError(4200, "Method not supported."),
+      },
+    });
+    // #when
+    const check = await checkSentTransaction(wallet, TX_HASH, TAPEOUT);
+    // #then
+    expect(check).toEqual({ kind: "unknown" });
   });
 
   it("reports a transaction the wallet changed before sending it, with its hash", async () => {
@@ -793,26 +855,24 @@ describe("sendPreparedTransaction", () => {
       chainId: X_LAYER_ID,
       alters: { value: "0x0" },
     });
-    // #when / #then
-    await expect(
-      sendPreparedTransaction(wallet, TAPEOUT),
-    ).rejects.toMatchObject({
-      name: "WalletError",
-      code: "SENT_ALTERED",
-      txHash: TX_HASH,
+    const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT);
+    // #then
+    expect({ check, error: sentCheckError(check, hash) }).toMatchObject({
+      check: { kind: "altered", fields: ["value"] },
+      error: { code: "SENT_ALTERED", txHash: TX_HASH },
     });
   });
 
-  it("returns the hash when a wallet still on X Layer cannot look the transaction up yet", async () => {
+  it("calls a record without a chain id unknown, not as prepared", async () => {
     // #given
-    const wallet = new FakeWallet({
-      chainId: X_LAYER_ID,
-      forgetsTransactions: true,
-    });
-    // #when
+    const wallet = new FakeWallet({ chainId: X_LAYER_ID, omitsChainId: true });
     const hash = await sendPreparedTransaction(wallet, TAPEOUT);
+    // #when
+    const check = await checkSentTransaction(wallet, hash, TAPEOUT);
     // #then
-    expect(hash).toBe(TX_HASH);
+    expect(check).toEqual({ kind: "unknown" });
   });
 });
 

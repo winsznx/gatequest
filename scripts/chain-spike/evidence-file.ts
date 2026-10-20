@@ -5,9 +5,13 @@ import { dirname } from "node:path";
  * Where a rehearsal that started at `startedAt`, an ISO timestamp in UTC, keeps its evidence: one
  * file per run, named to the second, such as evidence/chain/fork-rehearsal-2026-10-19T21-01-28Z.json.
  * A name per day let a second run that day replace the first run's evidence. Colons are left out
- * so the name is valid on every file system.
+ * so the name is valid on every file system. `kind` names the rehearsal: "fork-rehearsal" for the
+ * publish core's, "fork-ui-rehearsal" for the one driven through the app in a browser.
  */
-export function rehearsalEvidencePath(startedAt: string): string {
+export function rehearsalEvidencePath(
+  startedAt: string,
+  kind = "fork-rehearsal",
+): string {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(startedAt);
   if (match === null) {
     throw new RangeError(
@@ -15,7 +19,7 @@ export function rehearsalEvidencePath(startedAt: string): string {
     );
   }
   const [, day, hours, minutes, seconds] = match;
-  return `evidence/chain/fork-rehearsal-${day}T${hours}-${minutes}-${seconds}Z.json`;
+  return `evidence/chain/${kind}-${day}T${hours}-${minutes}-${seconds}Z.json`;
 }
 
 /**

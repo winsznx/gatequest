@@ -98,7 +98,12 @@ export interface CuratedRegistry {
   modules: CuratedModule[];
 }
 
-export type MachineId = "loading-gate" | "diverter" | "press" | "signal-board";
+export type MachineId =
+  | "loading-gate"
+  | "diverter"
+  | "press"
+  | "signal-board"
+  | "half-adder-board";
 
 export interface MachineInput {
   name: string;
@@ -116,6 +121,11 @@ export interface MachineOutput {
   name: string;
   label: string;
   phrases: OutputPhrases;
+  /**
+   * The place value of this output on a machine that adds its inputs: 1 for the ones digit, 2 for
+   * the twos. The board labels the lamp with it and shows the sum in decimal.
+   */
+  place?: number;
 }
 
 /** A machine's ports, in circuit pin order: inputs[i] is circuit input i, outputs[j] is output j. */
@@ -126,7 +136,7 @@ export interface MachineDefinition {
   outputs: MachineOutput[];
 }
 
-export type MissionId = "loading-gate" | "diverter" | "press";
+export type MissionId = "loading-gate" | "diverter" | "press" | "half-adder";
 
 export interface Mission {
   id: MissionId;
@@ -157,4 +167,76 @@ export interface Mission {
   reference: { moduleKey: string } | null;
   /** Published modules the solution reuses through REF. */
   composition: { moduleKeys: string[] } | null;
+  /**
+   * The parent the GateQuest team published for this mission, if any. A key alone promises
+   * nothing: show it only when SEEDED_COMPOSITIONS holds that key.
+   */
+  seeded: { compositionKey: SeededCompositionKey } | null;
+}
+
+/** The parents GateQuest seeds on its own processor, one per composition mission. */
+export type SeededCompositionKey = "press-interlock" | "two-author-half-adder";
+
+/**
+ * GateQuest's own TapeOut processor, made once with factory.createCPU from the user's wallet.
+ * Every field was read from X Layer by scripts/pin-seeds.mjs.
+ */
+export interface GateQuestProcessor {
+  /** Circuits contract: the processor's identity and the target of every GateQuest tape-out. */
+  cpu: Address;
+  transistors: Address;
+  /** Position of the processor in the factory's cpuAt list. */
+  cpuIndex: number;
+  name: string;
+  symbol: string;
+  /** The address that sent createCPU. */
+  creator: Address;
+  createdAtBlock: number;
+  createTx: Hex;
+  pinnedAtBlock: number;
+}
+
+/** A published module that a seeded parent REFs. */
+export interface SeededCompositionRef {
+  cpu: Address;
+  /** Decimal string, as in ModuleBinding.circuitId. */
+  circuitId: string;
+  /** The curated module at (cpu, circuitId). */
+  moduleKey: string;
+  /** Who taped the module out, from its TapedOut log as the curated registry pins it. */
+  author: Address;
+}
+
+/**
+ * A parent circuit the GateQuest team taped out on the GateQuest processor, read back from X Layer
+ * by scripts/pin-seeds.mjs: its netlist REFs only curated modules by other authors, and every row
+ * of its truth table came from eval and matched the local TAP-02 evaluator.
+ */
+export interface SeededComposition {
+  key: SeededCompositionKey;
+  missionId: MissionId;
+  /** The GateQuest processor. */
+  cpu: Address;
+  /** Decimal string, as in ModuleBinding.circuitId. */
+  circuitId: string;
+  nIn: number;
+  nOut: number;
+  /** netlist(id) bytes, as X Layer returns them. */
+  netlist: Hex;
+  /** Distinct REF targets of the netlist, in the order they first appear. */
+  refs: SeededCompositionRef[];
+  /** The TapedOut author: the wallet that seeded the parent. */
+  author: Address;
+  tapeoutBlock: number;
+  tapeoutTx: Hex;
+  /** eval results: truthTable[packedInput] = output bits, LSB-first (TAP-02 §5). */
+  truthTable: Bit[][];
+  pinnedAtBlock: number;
+}
+
+/** The generated seeds file: the GateQuest processor, once it exists, and the parents on it. */
+export interface GateQuestSeeds {
+  format: "gatequest-seeds/1";
+  processor: GateQuestProcessor | null;
+  compositions: SeededComposition[];
 }

@@ -47,6 +47,8 @@ export interface ChainTarget {
 export interface MachinePort {
   name: string;
   label: string;
+  /** An output's place value on a machine that adds its inputs: 1 for the ones digit, 2 for the twos. */
+  place?: number;
 }
 
 export interface OutputPhrases {
@@ -156,6 +158,17 @@ function bitText(value: Signal): string {
   return value === null ? "?" : String(value);
 }
 
+/**
+ * Output values in words. One output is its bit; several are named the way inputs are, "Sum=0 ·
+ * Carry=1", since a bare "01" reads as a two-digit number in an order the machine does not use.
+ */
+function outputWords(state: MachineState, values: readonly Signal[]): string {
+  if (state.outputs.length === 1) return bitText(values[0] ?? null);
+  return state.outputs
+    .map((port, i) => `${port.label}=${bitText(values[i] ?? null)}`)
+    .join(" · ");
+}
+
 // A fixed locale keeps server and client output identical during hydration.
 const GROUPED = new Intl.NumberFormat("en-US");
 
@@ -210,11 +223,11 @@ export function narrate(state: MachineState): string {
   const effects = state.outputs
     .map((port, i) => phrase(port, act.outputs[i] ?? null))
     .join(", ");
-  const outBits = act.outputs.map(bitText).join("");
+  const outBits = outputWords(state, act.outputs);
 
   if (act.status === "mismatch" && read.status === "done" && state.chain) {
-    const localBits = state.local.outputs.map(bitText).join("");
-    const chainBits = read.evaluation.outputs.join("");
+    const localBits = outputWords(state, state.local.outputs);
+    const chainBits = outputWords(state, read.evaluation.outputs);
     return `${cause} → local result ${localBits}, ${state.chain.target.label} returned ${chainBits} at block ${formatBlock(read.evaluation.blockNumber)} → outputs disagree, machine stopped`;
   }
 
@@ -231,13 +244,15 @@ export function narrate(state: MachineState): string {
     }
   }
 
-  const base = `${cause} → Circuit output ${outBits} → ${effects} (${sourceWords(act.source)})`;
+  const result =
+    state.outputs.length === 1 ? `Circuit output ${outBits}` : outBits;
+  const base = `${cause} → ${result} → ${effects} (${sourceWords(act.source)})`;
   if (!state.chain) return base;
   if (read.status === "pending") {
     return `${base}. Comparing inputs ${packedInputs(state)} with ${state.chain.target.label} on X Layer`;
   }
   if (read.status === "done") {
-    return `${base}. ${state.chain.target.label} returned ${read.evaluation.outputs.join("")} at block ${formatBlock(read.evaluation.blockNumber)}, ${comparisonVerdict(state)}`;
+    return `${base}. ${state.chain.target.label} returned ${outputWords(state, read.evaluation.outputs)} at block ${formatBlock(read.evaluation.blockNumber)}, ${comparisonVerdict(state)}`;
   }
   if (read.status === "error") {
     return `${base}. ${failureSentence(read)}`;

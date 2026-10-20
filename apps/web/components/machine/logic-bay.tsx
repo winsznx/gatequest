@@ -19,13 +19,24 @@ function gateWords(count: number): string {
   return count === 1 ? "1 gate" : `${count} gates`;
 }
 
-/** "your draft, 2 gates" or "imported circuit, 5 gates", lower case to sit in a sentence. */
-function loosePartsWords(contents: {
-  kind: "draft" | "imported";
-  gateCount: number;
-}): string {
-  const what = contents.kind === "draft" ? "your draft" : "imported circuit";
-  return `${what}, ${gateWords(contents.gateCount)}`;
+function moduleWords(count: number): string {
+  return count === 1 ? "1 module" : `${count} modules`;
+}
+
+/** What a draft holds: "2 gates", "2 modules", "1 gate and 2 modules", "no gates". */
+function draftPartsWords(nandCount: number, moduleCount: number): string {
+  if (moduleCount === 0) return gateWords(nandCount);
+  if (nandCount === 0) return moduleWords(moduleCount);
+  return `${gateWords(nandCount)} and ${moduleWords(moduleCount)}`;
+}
+
+/** "your draft, 2 modules" or "imported circuit, 5 gates", lower case to sit in a sentence. */
+function loosePartsWords(
+  contents: Extract<BayContents, { kind: "draft" | "imported" }>,
+): string {
+  return contents.kind === "draft"
+    ? `your draft, ${draftPartsWords(contents.nandCount, contents.moduleCount)}`
+    : `imported circuit, ${gateWords(contents.gateCount)}`;
 }
 
 export function bayDescription(
@@ -82,13 +93,27 @@ function EmptySocket(): ReactElement {
   );
 }
 
-/** Loose NAND gates on a perfboard: hand-wired logic, not packaged as a module yet. */
-function DraftBoard({ gateCount }: { gateCount: number }): ReactElement {
-  const shown = Math.min(gateCount, MAX_GLYPHS);
-  const centers = Array.from(
-    { length: shown },
-    (_, i) => 42 - (shown - 1) * 9 + i * 18,
-  );
+type Glyph = "nand" | "module";
+
+/**
+ * Hand-wired logic on a perfboard: a NAND symbol for each loose gate and a small DIP chip for each
+ * published module, like the chip the bay shows for an installed module, up to four in all.
+ */
+function DraftBoard({
+  nandCount,
+  moduleCount,
+}: {
+  nandCount: number;
+  moduleCount: number;
+}): ReactElement {
+  const glyphs: Glyph[] = [
+    ...Array.from({ length: moduleCount }, (): Glyph => "module"),
+    ...Array.from({ length: nandCount }, (): Glyph => "nand"),
+  ].slice(0, MAX_GLYPHS);
+  const centers = glyphs.map((glyph, i) => ({
+    glyph,
+    center: 42 - (glyphs.length - 1) * 9 + i * 18,
+  }));
   return (
     <svg viewBox="0 0 84 24" className="h-[2.4em] w-[8.4em]" aria-hidden="true">
       <rect
@@ -109,12 +134,32 @@ function DraftBoard({ gateCount }: { gateCount: number }): ReactElement {
           className={styles.perfHoles}
         />
       ))}
-      {centers.map((center) => (
-        <g key={center} transform={`translate(${center - 7} 6)`}>
-          <path d="M0 0 H6 A6 6 0 0 1 6 12 H0 Z" className={styles.paper} />
-          <circle cx="13.6" cy="6" r="1.6" className={styles.paper} />
-        </g>
-      ))}
+      {centers.map(({ glyph, center }) =>
+        glyph === "nand" ? (
+          <g key={center} transform={`translate(${center - 7} 6)`}>
+            <path d="M0 0 H6 A6 6 0 0 1 6 12 H0 Z" className={styles.paper} />
+            <circle cx="13.6" cy="6" r="1.6" className={styles.paper} />
+          </g>
+        ) : (
+          <g key={center} transform={`translate(${center - 7} 4)`}>
+            {[2.5, 7, 11.5].map((x) => (
+              <g key={x} className={styles.fillInk}>
+                <rect x={x - 0.75} y="0" width="1.5" height="2.5" />
+                <rect x={x - 0.75} y="13.5" width="1.5" height="2.5" />
+              </g>
+            ))}
+            <rect
+              x="0"
+              y="2"
+              width="14"
+              height="12"
+              rx="1"
+              className="fill-chip-body stroke-ink stroke-1"
+            />
+            <circle cx="3" cy="5" r="1" className="fill-chip-print/60" />
+          </g>
+        ),
+      )}
     </svg>
   );
 }
@@ -159,8 +204,14 @@ export function LogicBay({
       </span>
       <span className="flex w-full flex-1 items-center justify-center">
         {contents.kind === "empty" ? <EmptySocket /> : null}
-        {contents.kind === "draft" || contents.kind === "imported" ? (
-          <DraftBoard gateCount={contents.gateCount} />
+        {contents.kind === "draft" ? (
+          <DraftBoard
+            nandCount={contents.nandCount}
+            moduleCount={contents.moduleCount}
+          />
+        ) : null}
+        {contents.kind === "imported" ? (
+          <DraftBoard nandCount={contents.gateCount} moduleCount={0} />
         ) : null}
         {contents.kind === "module" ? (
           <span className="[--chip-scale:0.9em]">

@@ -8,6 +8,7 @@ import {
   type CircuitRef,
   X_LAYER,
 } from "@gatequest/tapeout";
+import Link from "next/link";
 import type { ReactElement } from "react";
 import { ModuleChip } from "@/components/machine/module-chip";
 import type { ModuleChipData } from "@/components/machine/types";
@@ -39,8 +40,14 @@ export interface CuratedSummary {
   key: string;
   label: string;
   cpuName: string;
-  /** From the circuit's TapedOut log, pinned offline. */
-  author: Address | null;
+}
+
+/** A parent the GateQuest team prepublished for a mission, as its page names it. */
+export interface SeededSummary {
+  missionId: string;
+  missionTitle: string;
+  /** GateQuest's pinned name for its processor. */
+  processorName: string;
 }
 
 export interface CircuitPageProps {
@@ -48,8 +55,21 @@ export interface CircuitPageProps {
   /** Decimal circuit id. */
   id: string;
   curated: CuratedModule | null;
-  /** Curated modules by circuitKey: names REF children and shows which REFs cross authors. */
+  /** Set when this circuit is a mission's prepublished demo composition. */
+  seeded: SeededSummary | null;
+  /**
+   * Who taped this circuit out, from a pinned TapedOut log (the curated registry, or a parent
+   * GateQuest prepublished); null when none is pinned, which never earns the cross-author label.
+   */
+  author: Address | null;
+  /** Curated modules by circuitKey: names REF children. */
   curatedIndex: Readonly<Record<string, CuratedSummary>>;
+  /**
+   * Every author GateQuest pinned, by circuitKey: the curated registry's and the prepublished
+   * parents'. A parent earns the cross-author label only when each of its REF children has one
+   * here and none is the parent's own, the rule the workshop runs a prepublished parent under.
+   */
+  pinnedAuthors: Readonly<Record<string, Address>>;
   /** Repo path of the curated registry's raw reads. */
   evidence: string;
 }
@@ -151,11 +171,17 @@ function FailedNotice({
  * A published circuit read live from X Layer: what the processor reports, its netlist checked and
  * evaluated in this browser, and its truth table read on chain beside the local and pinned ones.
  */
+const LINK =
+  "rounded-chip text-signal-hi-ink underline decoration-signal-hi-ink/40 underline-offset-2 hover:decoration-current";
+
 export function CircuitPage({
   cpu,
   id,
   curated,
+  seeded,
+  author,
   curatedIndex,
+  pinnedAuthors,
   evidence,
 }: CircuitPageProps): ReactElement {
   const ref: CircuitRef = { cpu, id: BigInt(id) };
@@ -170,7 +196,7 @@ export function CircuitPage({
       : `#${childId} on ${truncateMiddle(childCpu)}`;
   };
   const authorOf = (childCpu: Address, childId: bigint): Address | null =>
-    curatedIndex[circuitKey(childCpu, childId)]?.author ?? null;
+    pinnedAuthors[circuitKey(childCpu, childId)] ?? null;
 
   const pinsMatch =
     curated !== null &&
@@ -199,23 +225,23 @@ export function CircuitPage({
       : null;
   const source: ChainSource =
     closure.status === "done" &&
-    isCrossAuthorParent(
-      closure.value.root,
-      curated?.author?.address ?? null,
-      authorOf,
-    )
+    isCrossAuthorParent(closure.value.root, author, authorOf)
       ? "CHAIN_PARENT_REF_VERIFIED"
       : "CHAIN_REFERENCE";
 
   const chip: ModuleChipData | null =
     liveInfo || curated
       ? {
-          label: curated?.label ?? "Circuit",
+          label: curated?.label ?? (seeded ? "Parent" : "Circuit"),
           circuitId: id,
           cpu,
           nIn: liveInfo?.nIn ?? curated?.nIn ?? 0,
           nOut: liveInfo?.nOut ?? curated?.nOut ?? 0,
-          ...(curated ? { cpuName: curated.cpuName } : {}),
+          ...(curated
+            ? { cpuName: curated.cpuName }
+            : seeded
+              ? { cpuName: seeded.processorName }
+              : {}),
         }
       : null;
   const gateHref =
@@ -240,7 +266,11 @@ export function CircuitPage({
         <div className="min-w-0 max-w-measure">
           <div className="flex items-start justify-between gap-3">
             <h1 id="circuit-title" className="text-h1 md:text-h1-lg">
-              {curated ? curatedModuleLabel(curated) : `Circuit #${id}`}
+              {curated
+                ? curatedModuleLabel(curated)
+                : seeded
+                  ? `Prepublished demo composition #${id}`
+                  : `Circuit #${id}`}
             </h1>
             {/* On a phone the chip rides beside the title, so the first screen reaches the X Layer rows. */}
             {chip ? (
@@ -255,6 +285,21 @@ export function CircuitPage({
                 {functionName(curated.function)}, circuit #{id} on{" "}
                 {curated.cpuName}, processor #{curated.cpuIndex}. Read live from
                 X Layer below, next to what GateQuest pinned.
+              </>
+            ) : seeded ? (
+              <>
+                Circuit #{id} on {seeded.processorName}'s processor{" "}
+                <span className="font-mono text-ink">
+                  {truncateMiddle(cpu)}
+                </span>
+                , a parent circuit the GateQuest team taped out for the{" "}
+                <Link href={`/play/${seeded.missionId}`} className={LINK}>
+                  {seeded.missionTitle}
+                </Link>{" "}
+                mission. Its author, and the author of each circuit it reuses,
+                come from GateQuest's pinned records. Everything else on this
+                page is read live from X Layer, next to what this browser works
+                out from the netlist it read.
               </>
             ) : (
               <>
@@ -334,6 +379,7 @@ export function CircuitPage({
             info={info}
             circuitId={id}
             nameOf={nameOf}
+            authorOf={authorOf}
             className="mt-6"
           />
           <ReproducePanel

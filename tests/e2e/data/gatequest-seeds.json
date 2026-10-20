@@ -1,0 +1,66 @@
+{
+  "format": "gatequest-seeds/1",
+  "processor": {
+    "cpu": "0xC588F6caF786C3CF7e790Cc2c75bdA9d140000D9",
+    "transistors": "0x17ef53213C7FD0246E43FEcd73D456cBaeeb5846",
+    "cpuIndex": 380,
+    "name": "GateQuest",
+    "symbol": "GQ",
+    "creator": "0xB537239EF0106e64585FF17c67eacc184Bd84D86",
+    "createdAtBlock": 73690000,
+    "createTx": "0xe734394089ff7521180a4cfc84b51c45bfa4677d910d9bbcf12a51a9ea9aebdd",
+    "pinnedAtBlock": 73690100
+  },
+  "compositions": [
+    {
+      "key": "press-interlock",
+      "missionId": "press",
+      "cpu": "0xC588F6caF786C3CF7e790Cc2c75bdA9d140000D9",
+      "circuitId": "1",
+      "nIn": 3,
+      "nOut": 1,
+      "netlist": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+      "refs": [
+        {
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "circuitId": "1",
+          "moduleKey": "and-gatesmith-1",
+          "author": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b"
+        }
+      ],
+      "author": "0xB537239EF0106e64585FF17c67eacc184Bd84D86",
+      "tapeoutBlock": 73690010,
+      "tapeoutTx": "0x64267e28c6b228399fbe00ca08e3cae4f6fe22419e8402c3391aaed8547ac44b",
+      "truthTable": [[0], [0], [0], [0], [0], [0], [0], [1]],
+      "pinnedAtBlock": 73690100
+    },
+    {
+      "key": "two-author-half-adder",
+      "missionId": "half-adder",
+      "cpu": "0xC588F6caF786C3CF7e790Cc2c75bdA9d140000D9",
+      "circuitId": "2",
+      "nIn": 2,
+      "nOut": 2,
+      "netlist": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+      "refs": [
+        {
+          "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+          "circuitId": "1",
+          "moduleKey": "xor-tapeout-1",
+          "author": "0x571d447f4f24688eC35Ccf07f1D6993655F6aF15"
+        },
+        {
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "circuitId": "1",
+          "moduleKey": "and-gatesmith-1",
+          "author": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b"
+        }
+      ],
+      "author": "0xB537239EF0106e64585FF17c67eacc184Bd84D86",
+      "tapeoutBlock": 73690020,
+      "tapeoutTx": "0xb9b30f4ebbb898f91e1750d9c3c859380afb3fe6df0a14cbb329df163dbf5729",
+      "truthTable": [[0, 0], [1, 0], [1, 0], [0, 1]],
+      "pinnedAtBlock": 73690100
+    }
+  ]
+}

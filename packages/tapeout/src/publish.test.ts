@@ -783,6 +783,11 @@ function checkOf(
 }
 
 /** How the publish copy names a transaction. */
+/** A block as the check copy prints it: 73,650,200. */
+function grouped(block: bigint): string {
+  return block.toLocaleString("en-US");
+}
+
 function shortHash(hash: Hex): string {
   return `${hash.slice(0, 10)}…${hash.slice(-6)}`;
 }
@@ -1656,6 +1661,7 @@ describe("confirmTapeout", () => {
     expect(confirmation).toMatchObject({
       status: "PUBLISH_FAILED",
       circuitId: null,
+      reverted: false,
       reason:
         "The transaction went through, but it taped out no circuit on processor 0x839b…574e, so it is not the tape-out this quote prepared.",
     });
@@ -1709,7 +1715,7 @@ describe("confirmTapeout", () => {
     expect(checkOf(confirmation, "evaluation")).toEqual({
       id: "evaluation",
       outcome: "fail",
-      detail: `X Layer's outputs at block ${MINED_BLOCK} differ from the expected truth table in 1 row of 4; for inputs 0x03 it gave [1] where [0] was expected.`,
+      detail: `X Layer's outputs at block ${grouped(MINED_BLOCK)} differ from the expected truth table in 1 row of 4; for inputs 0x03 it gave [1] where [0] was expected.`,
     });
   });
 
@@ -1837,7 +1843,7 @@ describe("confirmTapeout", () => {
     });
     // #then
     expect(checkOf(confirmation, "netlist")?.detail).toBe(
-      `netlist(${NEW_ID}) is not visible on the RPC node at block ${MINED_BLOCK} yet. Check again in a moment.`,
+      `Circuit #${NEW_ID}'s netlist is not visible on the RPC node at block ${grouped(MINED_BLOCK)} yet. Check again in a moment.`,
     );
   });
 
@@ -2085,6 +2091,7 @@ describe("confirmTapeout", () => {
       network: "x-layer",
       txHash,
       reason: `Your tape-out was sent (tx ${shortHash(txHash)}), but X Layer has not mined it within 0.6 s. It may still be mined, or the wallet may have dropped or replaced it: check again, and don't send it a second time.`,
+      cause: "not-mined",
     });
   });
 
@@ -2109,6 +2116,7 @@ describe("confirmTapeout", () => {
       network: "x-layer",
       txHash,
       reason: `Your tape-out was sent (tx ${shortHash(txHash)}), but no X Layer RPC answered, so it can't be confirmed yet. Check again in a moment, and don't send it a second time.`,
+      cause: "no-answer",
     });
   });
 
@@ -2133,6 +2141,7 @@ describe("confirmTapeout", () => {
       network: "x-layer",
       txHash,
       reason: `Your tape-out was sent (tx ${shortHash(txHash)}), but checking on it was cancelled before X Layer answered. It may already be mined: check again, and don't send it a second time.`,
+      cause: "stopped",
     });
   });
 
@@ -2171,6 +2180,7 @@ describe("confirmTapeout", () => {
       status: "PUBLISH_FAILED",
       circuitId: null,
       author: null,
+      reverted: true,
       reason:
         "The tape-out reverted, so nothing was published and its value stayed in the wallet; only gas was spent. Your wallet holds too few NAND or LATCH transistors on this processor. Mint more, then tape out again.",
       error: { code: "INSUFFICIENT_TRANSISTORS" },
@@ -2255,7 +2265,7 @@ describe("confirmTapeout", () => {
     });
     // #then
     expect("reason" in confirmation && confirmation.reason).toBe(
-      `Transaction ${shortHash(txHash)} is not the tape-out this quote prepared: it was sent by ${STRANGER}, not by the quoted wallet ${WALLET}; it was sent to ${SOMEONE}, not to processor ${CPU0}; its calldata is not the quoted tapeout call; it carried 0 wei instead of the quoted TAPEOUT_FEE of ${FEE} wei. It reverted, so it published nothing.`,
+      `Transaction ${shortHash(txHash)} is not the tape-out this quote prepared: it was sent by ${STRANGER}, not by the quoted wallet ${WALLET}; it was sent to ${SOMEONE}, not to processor ${CPU0}; its calldata is not the quoted tapeout call; it carried 0 OKB instead of the quoted publishing fee of 0.0013 OKB. It reverted, so it published nothing.`,
     );
   });
 
@@ -2327,7 +2337,7 @@ describe("confirmTapeout", () => {
       evaluation: checkOf(confirmation, "evaluation")?.detail,
     }).toEqual({
       network: "local-fork",
-      evaluation: `The local fork of X Layer evaluated all 4 rows at block ${MINED_BLOCK}, and every one matches the expected truth table.`,
+      evaluation: `The local fork of X Layer evaluated all 4 rows at block ${grouped(MINED_BLOCK)}, and every one matches the expected truth table.`,
     });
   });
 

@@ -1,5 +1,5 @@
 import { decodeAbiParameters } from "viem";
-import type { Hex } from "./types";
+import type { ChainNetwork, Hex } from "./types";
 
 export type ChainErrorCode =
   | "RPC_TIMEOUT"
@@ -16,6 +16,10 @@ export type ChainErrorCode =
   | "NETLIST_REJECTED"
   | "CLOSURE_TOO_LARGE"
   | "EVAL_TOO_LARGE"
+  | "DEPLOY_FEE"
+  | "MINT_PAYMENT"
+  | "SUPPLY_CAP"
+  | "MINT_REJECTED"
   | "UNKNOWN";
 
 export interface ChainErrorExplanation {
@@ -94,12 +98,61 @@ const COPY: Record<ChainErrorCode, { message: string; retryable: boolean }> = {
       "This circuit is too large to compare on X Layer: evaluating it needs more gas than the RPC allows for one read. Retrying won't help; the local simulator still works.",
     retryable: false,
   },
+  DEPLOY_FEE: {
+    message:
+      "Creating a processor takes at least the factory's deployFee. Read the fee again and retry.",
+    retryable: true,
+  },
+  MINT_PAYMENT: {
+    message:
+      "The payment is less than the transistors' price plus the protocol fee. Read the prices again and retry.",
+    retryable: true,
+  },
+  SUPPLY_CAP: {
+    message:
+      "This processor has fewer transistors left to mint than were asked for. Mint fewer, or mint on another processor.",
+    retryable: false,
+  },
+  MINT_REJECTED: {
+    message: "The transistors contract rejected this mint.",
+    retryable: false,
+  },
   UNKNOWN: {
     message:
       "Something went wrong talking to X Layer. The local simulator still works; retry.",
     retryable: true,
   },
 };
+
+/**
+ * The copy of every code whose words above name X Layer, for a failure on a local fork of it. A
+ * fork's results must never read as X Layer's, so none of these say "X Layer".
+ */
+const LOCAL_FORK_COPY: Partial<Record<ChainErrorCode, string>> = {
+  RPC_TIMEOUT:
+    "Local simulator is ready. The local fork did not answer; retry.",
+  RPC_UNAVAILABLE:
+    "The local fork's RPC is unreachable right now. Check that the node is running, then retry.",
+  RPC_ERROR:
+    "The local fork's RPC node returned an error. The local simulator still works; retry in a moment.",
+  WRONG_CHAIN:
+    "This local node does not serve chain 196, so its results are refused.",
+  CIRCUIT_NOT_FOUND:
+    "That circuit is not available on the local fork. Check the processor address and circuit id.",
+  REF_NOT_CPU:
+    "That processor is not registered with TapeOut on the local fork, so its circuits can't be loaded or used in a REF.",
+  ABORTED: "The request was cancelled before the local fork answered.",
+  EVAL_TOO_LARGE:
+    "This circuit is too large to compare on the local fork: evaluating it needs more gas than the node allows for one read. Retrying won't help; the local simulator still works.",
+  UNKNOWN:
+    "Something went wrong talking to the local fork. The local simulator still works; retry.",
+};
+
+/** Codes whose copy ends with the revert reason, since the reason is the useful part. */
+const REASON_SHOWN: ReadonlySet<ChainErrorCode> = new Set([
+  "NETLIST_REJECTED",
+  "MINT_REJECTED",
+]);
 
 /** Revert reasons of the processor contract that have their own code (cerebr-TAPEOUT.md §7, TAP-02 §3). */
 const REASON_CODES: ReadonlyMap<string, ChainErrorCode> = new Map([
@@ -108,6 +161,19 @@ const REASON_CODES: ReadonlyMap<string, ChainErrorCode> = new Map([
   ["REF: pin mismatch", "REF_PIN_MISMATCH"],
   ["REF: target not a registered CPU", "REF_NOT_CPU"],
   ["tapeout fee", "TAPEOUT_FEE"],
+]);
+
+/**
+ * Revert reasons of factory.createCPU and transistors.mint (CircuitFactory.sol line 79,
+ * Transistors.sol lines 71 to 75), matched only as a decoded reason, never inside an error's
+ * text: "insufficient" and "zero" are words a node's own messages use too.
+ */
+const SETUP_REASON_CODES: ReadonlyMap<string, ChainErrorCode> = new Map([
+  ["deploy fee", "DEPLOY_FEE"],
+  ["insufficient", "MINT_PAYMENT"],
+  ["supply cap", "SUPPLY_CAP"],
+  ["bad id", "MINT_REJECTED"],
+  ["zero", "MINT_REJECTED"],
 ]);
 
 /** `tapeout` reverts for an ill-formed netlist (TAP-02 §3 conditions 1 to 7). */
@@ -138,6 +204,8 @@ const CUSTOM_ERRORS: ReadonlyMap<
     { name: "ERC1155InsufficientBalance", code: "INSUFFICIENT_TRANSISTORS" },
   ],
   ["0x7e273289", { name: "ERC721NonexistentToken", code: "CIRCUIT_NOT_FOUND" }],
+  // A mint to a contract wallet that does not accept ERC-1155 tokens (cerebr-TAPEOUT.md §10.2).
+  ["0x57f447ce", { name: "ERC1155InvalidReceiver", code: "MINT_REJECTED" }],
 ]);
 
 /** Names of DOM and viem transport errors a read can end with. Wallet errors are left to the wallet's explainer. */
@@ -157,11 +225,21 @@ export class TapeoutChainError extends Error {
   readonly revertData?: Hex;
   /** Decoded revert: the Error(string) reason, "panic 0x32", or a custom error name. */
   readonly revertReason?: string;
+  /**
+   * Where the failed request went. Every error a reader or a write-path session rejects with
+   * carries it, so its copy can name a local fork instead of X Layer.
+   */
+  readonly network?: ChainNetwork;
 
   constructor(
     code: ChainErrorCode,
     message: string,
-    options: { cause?: unknown; revertData?: Hex; revertReason?: string } = {},
+    options: {
+      cause?: unknown;
+      revertData?: Hex;
+      revertReason?: string;
+      network?: ChainNetwork;
+    } = {},
   ) {
     super(message, { cause: options.cause });
     this.name = "TapeoutChainError";
@@ -169,25 +247,61 @@ export class TapeoutChainError extends Error {
     this.retryable = COPY[code].retryable;
     this.revertData = options.revertData;
     this.revertReason = options.revertReason;
+    this.network = options.network;
   }
 }
 
 /**
- * Turns a failed chain read or simulation (a TapeoutChainError from the reader or the publish core,
+ * The error marked with the network it came from, for a TapeoutChainError that is not marked yet;
+ * anything else comes back as it is. The mark is on a copy, which keeps the original's stack.
+ */
+export function onNetwork(error: unknown, network: ChainNetwork): unknown {
+  if (!(error instanceof TapeoutChainError) || error.network !== undefined) {
+    return error;
+  }
+  const marked = new TapeoutChainError(error.code, error.message, {
+    cause: error.cause,
+    revertData: error.revertData,
+    revertReason: error.revertReason,
+    network,
+  });
+  marked.stack = error.stack;
+  return marked;
+}
+
+/**
+ * Turns a failed chain read or simulation (a TapeoutChainError from the reader or a write path,
  * or a viem, fetch or DOM error from a read) into a code, user-facing copy and a retry hint.
- * Structured signals (error classes, revert data) win over text. Wallet failures, such as a
+ * Structured signals (error classes, revert data) win over text. The copy names the network the
+ * error came from: `network` when given, otherwise the one a reader marked the error with, and X
+ * Layer when neither says. Copy for a local fork never says "X Layer". Wallet failures, such as a
  * declined prompt or a wallet on another chain, are not chain failures: explain them with
  * explainWalletError in apps/web/lib/wallet.ts, which is the one place their copy lives. Here
  * they come out as UNKNOWN.
  */
-export function explainChainError(error: unknown): ChainErrorExplanation {
+export function explainChainError(
+  error: unknown,
+  network?: ChainNetwork,
+): ChainErrorExplanation {
   const { code, reason } = classifyError(error);
   const copy = COPY[code];
-  const message =
-    code === "NETLIST_REJECTED" && reason
-      ? `${copy.message} Reason: "${reason}".`
+  const words =
+    (network ?? markedNetwork(error)) === "local-fork"
+      ? (LOCAL_FORK_COPY[code] ?? copy.message)
       : copy.message;
+  const message =
+    REASON_SHOWN.has(code) && reason ? `${words} Reason: "${reason}".` : words;
   return { code, message, retryable: copy.retryable };
+}
+
+/** The network the first marked TapeoutChainError in the error or its causes came from. */
+function markedNetwork(error: unknown): ChainNetwork | undefined {
+  for (const node of causeChain(error)) {
+    if (node instanceof TapeoutChainError && node.network !== undefined) {
+      return node.network;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -254,7 +368,7 @@ function classifyRevert(
 }
 
 function classifyReason(reason: string): ChainErrorCode | undefined {
-  const code = REASON_CODES.get(reason);
+  const code = REASON_CODES.get(reason) ?? SETUP_REASON_CODES.get(reason);
   if (code !== undefined) return code;
   if (
     NETLIST_REASONS.has(reason) ||

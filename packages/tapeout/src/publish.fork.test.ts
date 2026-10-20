@@ -1,16 +1,26 @@
-import { getAddress, keccak256, numberToHex, pad, toHex } from "viem";
+import { numberToHex, pad } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TapeoutChainError } from "./errors";
+import {
+  assertAnvilForkOfXLayer,
+  balanceOf,
+  COLD_FORK_TIMEOUT_MS,
+  forkRpc,
+  freshAddress,
+  fundedAccount,
+  ONE_OKB,
+  onSlowFork,
+  sendAsWallet,
+  syntheticAddress,
+} from "./anvil-fork";
 import { TAPEOUT_BEACONS } from "./pins";
 import {
   confirmTapeout,
   quoteTapeout,
   type TapeoutConfirmation,
   type TapeoutQuote,
-  type TapeoutTransaction,
   tapeoutTransaction,
 } from "./publish";
-import type { Address, Bit, Hex, Netlist } from "./types";
+import type { Address, Bit, Netlist } from "./types";
 
 /**
  * Publishes for real on a local anvil fork of X Layer, set up like the write-path rehearsal:
@@ -27,20 +37,16 @@ import type { Address, Bit, Hex, Netlist } from "./types";
  *
  * The relay forwards only read methods to the public RPC. Every transaction here is sent to the
  * fork, from an impersonated address that exists nowhere else, and the fork is reverted to a
- * snapshot afterwards.
+ * snapshot afterwards. Run one fork test file at a time against a node, or pass
+ * --no-file-parallelism: a file reverting its snapshot undoes the other file's transactions.
  */
 const FORK_RPC = process.env.PUBLISH_FORK_RPC;
-const LOCAL_HOSTS: ReadonlySet<string> = new Set([
-  "127.0.0.1",
-  "localhost",
-  "[::1]",
-]);
+const SCOPE = "publish.fork.test";
 const CPU0: Address = "0x839bdD6fa7A66416A609A735e11DE5411B98574e";
 /** TREASURY() of every processor on X Layer (write-path-verification.md, section 1). */
 const TREASURY: Address = "0xEBeceDeA36e598b64E17f8d519EB77441C539F76";
 /** OpenZeppelin v5 UpgradeableBeacon keeps its implementation in slot 1, after Ownable's owner. */
 const BEACON_IMPLEMENTATION_SLOT = numberToHex(1n, { size: 32 });
-const ONE_OKB = 10n ** 18n;
 const XOR_TABLE: Bit[][] = [[0], [1], [1], [0]];
 /** One REF to xor-tapeout-1, TapeOut's own XOR: circuit #1 on CPU #0. */
 const XOR_PARENT: Netlist = {
@@ -57,137 +63,22 @@ const AND_GATES: Netlist = {
     { op: "NAND", a: 4, b: 4 },
   ],
 };
-/**
- * anvil loads forked state lazily, one upstream read at a time through the paced relay, so the
- * first quote on a cold fork takes many seconds.
- */
-const COLD_FORK_TIMEOUT_MS = 300_000;
-/**
- * A quote reads with the publish core's 10 s per attempt, which a cold fork can overrun while it
- * fetches state. What a timed-out attempt fetched stays in anvil's cache, so the next one gets further.
- */
-const QUOTE_ATTEMPTS = 4;
 
-/** quoteTapeout through the fork, quoted again while the cold fork is too slow to answer in time. */
-async function quoteOnFork(
+/** quoteTapeout on CPU #0 through the fork, quoted again while the cold fork is too slow to answer in time. */
+function quoteOnFork(
   url: string,
   netlist: Netlist,
   from: Address,
 ): Promise<TapeoutQuote> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await quoteTapeout({
-        cpu: CPU0,
-        netlist,
-        from,
-        rpcUrls: [url],
-        allowLocalFork: true,
-      });
-    } catch (error) {
-      const slowFork =
-        error instanceof TapeoutChainError &&
-        (error.code === "RPC_TIMEOUT" || error.code === "RPC_UNAVAILABLE");
-      if (!slowFork || attempt >= QUOTE_ATTEMPTS) throw error;
-    }
-  }
-}
-
-/** A JSON-RPC request to the fork. Anything but a local node is refused, so no write can reach a public RPC. */
-async function forkRpc(
-  url: string,
-  method: string,
-  params: readonly unknown[],
-): Promise<unknown> {
-  if (!LOCAL_HOSTS.has(new URL(url).hostname)) {
-    throw new Error(`PUBLISH_FORK_RPC must be a local anvil node, got ${url}`);
-  }
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-  const body: unknown = await response.json();
-  if (!isRecord(body) || "error" in body || !("result" in body)) {
-    throw new Error(`${method} failed on the fork: ${JSON.stringify(body)}`);
-  }
-  return body.result;
-}
-
-/** Refuses anything but an anvil node forked from chain 196. */
-async function assertAnvilForkOfXLayer(url: string): Promise<void> {
-  const info = await forkRpc(url, "anvil_nodeInfo", []);
-  const environment = isRecord(info) ? info.environment : undefined;
-  const forkConfig = isRecord(info) ? info.forkConfig : undefined;
-  if (
-    !isRecord(environment) ||
-    environment.chainId !== 196 ||
-    !isRecord(forkConfig) ||
-    typeof forkConfig.forkBlockNumber !== "number"
-  ) {
-    throw new Error(
-      `PUBLISH_FORK_RPC is not an anvil fork of X Layer: ${JSON.stringify(info)}`,
-    );
-  }
-}
-
-/** An address derived from a label, so it has no key, no history and no transistors anywhere. */
-function syntheticAddress(label: string): Address {
-  return getAddress(
-    `0x${keccak256(toHex(`gatequest/publish.fork.test/${label}`)).slice(-40)}`,
+  return onSlowFork(() =>
+    quoteTapeout({
+      cpu: CPU0,
+      netlist,
+      from,
+      rpcUrls: [url],
+      allowLocalFork: true,
+    }),
   );
-}
-
-/** syntheticAddress(label), after checking the fork knows nothing about it. */
-async function freshAddress(url: string, label: string): Promise<Address> {
-  const address = syntheticAddress(label);
-  const [balance, nonce, code] = await Promise.all([
-    forkRpc(url, "eth_getBalance", [address, "latest"]),
-    forkRpc(url, "eth_getTransactionCount", [address, "latest"]),
-    forkRpc(url, "eth_getCode", [address, "latest"]),
-  ]);
-  if (balance !== "0x0" || nonce !== "0x0" || code !== "0x") {
-    throw new Error(`${address} (${label}) is not fresh on the fork`);
-  }
-  return address;
-}
-
-/** A fresh address with 1 OKB on the fork, impersonated so the fork accepts its transactions. */
-async function fundedAuthor(url: string, label: string): Promise<Address> {
-  const author = await freshAddress(url, label);
-  await forkRpc(url, "anvil_setBalance", [author, numberToHex(ONE_OKB)]);
-  await forkRpc(url, "anvil_impersonateAccount", [author]);
-  return author;
-}
-
-/** Sends the prepared transaction the way the user's wallet would: from the quoted account. Fork only. */
-async function sendAsWallet(
-  url: string,
-  transaction: TapeoutTransaction,
-): Promise<Hex> {
-  const txHash = await forkRpc(url, "eth_sendTransaction", [
-    {
-      from: transaction.from,
-      to: transaction.to,
-      data: transaction.data,
-      value: numberToHex(transaction.value),
-      gas: numberToHex(transaction.gas),
-    },
-  ]);
-  if (typeof txHash !== "string" || !/^0x[0-9a-f]{64}$/i.test(txHash)) {
-    throw new Error(`eth_sendTransaction returned ${String(txHash)}`);
-  }
-  return `0x${txHash.slice(2)}`;
-}
-
-async function balanceOf(url: string, address: Address): Promise<bigint> {
-  const balance = await forkRpc(url, "eth_getBalance", [address, "latest"]);
-  if (typeof balance !== "string")
-    throw new Error(`eth_getBalance returned ${String(balance)}`);
-  return BigInt(balance);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 describe.skipIf(FORK_RPC === undefined)(
@@ -211,7 +102,7 @@ describe.skipIf(FORK_RPC === undefined)(
       let paid: bigint;
 
       beforeAll(async () => {
-        const author = await fundedAuthor(url, "ref-parent-author");
+        const author = await fundedAccount(url, SCOPE, "ref-parent-author");
         quote = await quoteOnFork(url, XOR_PARENT, author);
         const txHash = await sendAsWallet(url, tapeoutTransaction(quote));
         confirmation = await confirmTapeout({
@@ -294,7 +185,7 @@ describe.skipIf(FORK_RPC === undefined)(
         "is not ready, and names the NAND transistors it is missing",
         async () => {
           // #given
-          const from = await freshAddress(url, "no-transistors");
+          const from = await freshAddress(url, SCOPE, "no-transistors");
           // #when
           const quote = await quoteOnFork(url, AND_GATES, from);
           // #then
@@ -320,8 +211,8 @@ describe.skipIf(FORK_RPC === undefined)(
       let redirectedGain: bigint;
 
       beforeAll(async () => {
-        const author = await fundedAuthor(url, "swapped-beacon-author");
-        const redirected = syntheticAddress("swapped-beacon-payee");
+        const author = await fundedAccount(url, SCOPE, "swapped-beacon-author");
+        const redirected = syntheticAddress(SCOPE, "swapped-beacon-payee");
         const quote = await quoteOnFork(url, XOR_PARENT, author);
         const transaction = tapeoutTransaction(quote);
         // The pinned code with its TREASURY constant swapped, behind a beacon that now names it.
@@ -333,7 +224,7 @@ describe.skipIf(FORK_RPC === undefined)(
           TREASURY.slice(2).toLowerCase(),
           redirected.slice(2).toLowerCase(),
         );
-        const logic = syntheticAddress("swapped-beacon-logic");
+        const logic = syntheticAddress(SCOPE, "swapped-beacon-logic");
         await forkRpc(url, "anvil_setCode", [logic, swapped]);
         await forkRpc(url, "anvil_setStorageAt", [
           TAPEOUT_BEACONS.circuits,

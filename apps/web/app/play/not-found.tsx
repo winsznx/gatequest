@@ -8,8 +8,7 @@ export default function MissionNotFound(): ReactElement {
       <div className="max-w-measure">
         <h1 className="text-h1">There is no mission at this address</h1>
         <p className="mt-2 text-graphite">
-          Pick one of the three missions, or bring your own circuit from
-          CircuitVerse.
+          Pick one of the missions, or bring your own circuit from CircuitVerse.
         </p>
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-3">

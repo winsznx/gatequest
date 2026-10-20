@@ -32,6 +32,8 @@ export interface NetlistPanelProps {
   info: ReadStep<CircuitInfo>;
   circuitId: string;
   nameOf: CircuitNamer;
+  /** Who taped a circuit out, from a pinned TapedOut log; null when none is pinned. */
+  authorOf: (cpu: Address, id: bigint) => Address | null;
   className?: string;
 }
 
@@ -232,9 +234,11 @@ function Wellformedness({
 function RefChildren({
   closure,
   nameOf,
+  authorOf,
 }: {
   closure: CircuitClosure;
   nameOf: CircuitNamer;
+  authorOf: (cpu: Address, id: bigint) => Address | null;
 }): ReactElement | null {
   if (closure.refs.length === 0) return null;
   return (
@@ -242,17 +246,29 @@ function RefChildren({
       <h3 className="text-control text-ink">Circuits it uses through REF</h3>
       <p className="mt-1 text-meta text-graphite">
         Every circuit reachable from this one, nested ones included, each read
-        from its own processor. A REF to a contract the TapeOut factory has not
-        registered is not read and shows up as an issue above.
+        from its own processor, with who taped it out where GateQuest pinned
+        that from its TapedOut log. A REF to a contract the TapeOut factory has
+        not registered is not read and shows up as an issue above.
       </p>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta">
-        {closure.refs.map((child) => (
-          <li key={`${child.cpu.toLowerCase()}#${child.id}`}>
-            <TextLink href={circuitPath(child.cpu, child.id)}>
-              {nameOf(child.cpu, child.id)}
-            </TextLink>
-          </li>
-        ))}
+      <ul className="mt-2 space-y-1 text-meta">
+        {closure.refs.map((child) => {
+          const author = authorOf(child.cpu, child.id);
+          return (
+            <li key={`${child.cpu.toLowerCase()}#${child.id}`}>
+              <TextLink href={circuitPath(child.cpu, child.id)}>
+                {nameOf(child.cpu, child.id)}
+              </TextLink>
+              {author === null ? (
+                <span className="text-graphite">, author not pinned</span>
+              ) : (
+                <>
+                  <span className="text-graphite">, by </span>
+                  <HexValue value={author} label="author address" size="sm" />
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -263,6 +279,7 @@ export function NetlistPanel({
   info,
   circuitId,
   nameOf,
+  authorOf,
   className,
 }: NetlistPanelProps): ReactElement {
   if (closure.status !== "done") {
@@ -297,7 +314,11 @@ export function NetlistPanel({
       <div className="mt-4">
         <Wellformedness analysis={analysis} />
       </div>
-      <RefChildren closure={closure.value} nameOf={nameOf} />
+      <RefChildren
+        closure={closure.value}
+        nameOf={nameOf}
+        authorOf={authorOf}
+      />
       <RecordTable closure={closure.value} nameOf={nameOf} />
     </Panel>
   );

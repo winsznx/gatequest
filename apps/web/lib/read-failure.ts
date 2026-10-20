@@ -15,9 +15,9 @@ const ENDPOINTS = X_LAYER.rpcUrls.length;
  * was tried. Failures about the circuit itself keep the reader's own explanation.
  */
 const APP_COPY: Readonly<Record<string, string>> = {
-  RPC_TIMEOUT: `No X Layer RPC endpoint answered in time. All ${ENDPOINTS} were tried.`,
-  RPC_UNAVAILABLE: `No X Layer RPC endpoint answered. All ${ENDPOINTS} were tried.`,
-  RPC_ERROR: "The X Layer RPC endpoint answered with an error.",
+  RPC_TIMEOUT: `X Layer didn't answer in time. GateQuest tried all ${ENDPOINTS} public endpoints it reads from.`,
+  RPC_UNAVAILABLE: `X Layer didn't answer. GateQuest tried all ${ENDPOINTS} public endpoints it reads from.`,
+  RPC_ERROR: "X Layer answered with an error.",
   ABORTED: "The read was cancelled before X Layer answered.",
   EVAL_TOO_LARGE:
     "Evaluating this circuit needs more gas than an X Layer RPC endpoint allows for one read, so retrying won't help.",

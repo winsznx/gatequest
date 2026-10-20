@@ -53,6 +53,19 @@ export const PINNED_IMPLEMENTATIONS: Readonly<ImplementationPins> =
 export const PINNED_PROCESSOR_CODE_HASH: Hex =
   "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5";
 
+/**
+ * keccak256 of a processor's transistors contract's runtime code: the same 295-byte BeaconProxy as
+ * the processor's, with the transistors beacon as its immutable instead, so this one hash pins the
+ * proxy and the beacon it delegates to. Read live on 2026-10-20 at X Layer block 73,686,416 from
+ * rpc.xlayer.tech: CPU #0's transistors 0xbe0e…e26D and CPU #254's 0xeDDe…a941 both had it
+ * (fixtures/transistors-proxy-code.json), as did CPU #0's and the new processor's on the fork in
+ * evidence/chain/fork-rehearsal-2026-10-19.json (gatequestProcessor.code), and the one
+ * processor-setup.fork.test.ts creates. A copy of this code anyone deploys has the same hash, so a
+ * transistors contract also has to be the one a registered processor names in transistors().
+ */
+export const PINNED_TRANSISTORS_PROXY_CODE_HASH: Hex =
+  "0x393e8ae4a91482c3c172adb22b95a659007edd781d2125ed01bd0f0d701ed436";
+
 /** OpenZeppelin UpgradeableBeacon; selector 0x5c60da1b confirmed with `cast selectors` on the beacon code. */
 export const beaconAbi = [
   {

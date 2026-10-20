@@ -1,0 +1,10 @@
+{
+  "description": "Runtime code of the transistors contract of TapeOut processor CPU #0 on X Layer (chain 196): an OpenZeppelin v5 BeaconProxy that keeps the transistors beacon 0x1059Ad62cAbB6a6925bb65aA617300556c60A51B in its code as an immutable, which is why every transistors contract the factory creates has this exact code. It differs from the processor proxy only in that beacon address. CPU #254's transistors contract 0xeDDe115d032bE238cd7AA37AEc183262C598a941 had the same code hash at the same block. processor-setup.test.ts stubs eth_getCode with it, because quoteMintTransistors and confirmCreateProcessor compare keccak256 of a transistors contract's code with the pinned hash.",
+  "source": "eth_getCode on https://rpc.xlayer.tech",
+  "address": "0xbe0eeE424C49d44592e4D498740F5B031Ef8e26D",
+  "blockNumber": 73686416,
+  "readOn": "2026-10-20",
+  "bytes": 295,
+  "keccak256": "0x393e8ae4a91482c3c172adb22b95a659007edd781d2125ed01bd0f0d701ed436",
+  "code": "0x60806040819052635c60da1b60e01b81526020816004817f0000000000000000000000001059ad62cabb6a6925bb65aa617300556c60a51b6001600160a01b03165afa90811560a6575f916053575b5060d5565b905060203d60201160a0575b601f8101601f191682019167ffffffffffffffff831181841017608c576087926040520160b1565b5f604e565b634e487b7160e01b5f52604160045260245ffd5b503d605f565b6040513d5f823e3d90fd5b602090607f19011260d1576080516001600160a01b038116810360d15790565b5f80fd5b5f8091368280378136915af43d5f803e1560ed573d5ff35b3d5ffdfea26469706673582212204c5dbaf29cbb514cbe571971803f179bc2871e271b7751d9c63c605616ec7e0e64736f6c63430008180033"
+}

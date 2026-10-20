@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "pin": "node scripts/pin-modules.mjs"
+    "pin": "node scripts/pin-modules.mjs",
+    "pin-seeds": "node scripts/pin-seeds.mjs"
   },
   "dependencies": {
     "@gatequest/logic": "workspace:*",

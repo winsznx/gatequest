@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button-link";
 export const metadata: Metadata = {
   title: "Play",
   description:
-    "Three machines to wire from NAND gates and published modules, and a free play board for circuits you import.",
+    "Machines to wire from NAND gates and modules other people published, and a free play board for circuits you import.",
 };
 
 export default function PlayIndexPage(): ReactElement {
@@ -18,10 +18,11 @@ export default function PlayIndexPage(): ReactElement {
         <p className="mt-4 text-graphite">
           Each mission is a machine that does nothing until you wire its logic.
           Your circuit runs in this browser. The first two missions can also be
-          compared with circuits already published on X Layer.
+          compared with circuits already published on X Layer, and the last two
+          are built from modules other people published there.
         </p>
       </div>
-      <ol className="mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
+      <ol className="mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
         {MISSIONS.map((mission) => (
           <li key={mission.id}>
             <Link

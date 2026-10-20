@@ -13,6 +13,7 @@ import {
   signalCount,
   truthTable,
 } from "@gatequest/tapeout";
+import { authorVerdict } from "../../lib/author-verdict";
 
 /**
  * What the browser works out on its own from a circuit read off X Layer: the TAP-02 checks, the
@@ -95,24 +96,33 @@ export function describeRecords(
   return { shown, hidden: Math.max(0, netlist.elements.length - limit) };
 }
 
+/** The distinct circuits a netlist REFs, in order of first use. */
+export function refTargets(netlist: Netlist): { cpu: Address; id: bigint }[] {
+  const seen = new Map<string, { cpu: Address; id: bigint }>();
+  for (const element of netlist.elements) {
+    if (element.op !== "REF") continue;
+    const key = `${element.cpu.toLowerCase()}#${element.id}`;
+    if (!seen.has(key)) seen.set(key, { cpu: element.cpu, id: element.id });
+  }
+  return [...seen.values()];
+}
+
 /**
- * Whether a netlist read back from the chain REFs a circuit that someone else taped out. Authors
- * come from TapedOut logs pinned offline, since the browser reads no logs, so a circuit without a
- * pinned author is never called a cross-author parent.
+ * Whether a netlist read back from the chain is a parent of other authors' circuits: it REFs at
+ * least one circuit, and every one of them has a pinned author who is not the parent's own, by the
+ * same rule the workshop runs a prepublished parent under.
  */
 export function isCrossAuthorParent(
   netlist: Netlist,
   author: Address | null,
   authorOf: (cpu: Address, id: bigint) => Address | null,
 ): boolean {
-  if (author === null) return false;
-  return netlist.elements.some((element) => {
-    if (element.op !== "REF") return false;
-    const childAuthor = authorOf(element.cpu, element.id);
-    return (
-      childAuthor !== null && childAuthor.toLowerCase() !== author.toLowerCase()
-    );
-  });
+  return (
+    authorVerdict(
+      author,
+      refTargets(netlist).map(({ cpu, id }) => authorOf(cpu, id)),
+    ) === "other-authors"
+  );
 }
 
 /** The outputs are the last nOut signals the records produce (TAP-02 §4). */

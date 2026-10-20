@@ -44,10 +44,55 @@ export const X_LAYER = {
 /*
  * ABIs hold only entries whose selectors were found in the live implementation bytecode with
  * `cast selectors` and whose return types were confirmed with `cast call` on X Layer (2026-10-18).
+ * abi.test.ts holds every entry to scripts/chain-spike/abi/{factory,circuits,transistors}.json,
+ * built from that bytecode, and to the selectors and event topics abi/provenance.json found in it.
  */
 
 /** Processor factory, implementation 0x74956236ab64ed143933040b4137e8a352e4d17b. */
 export const factoryAbi = [
+  {
+    type: "function",
+    name: "createCPU",
+    stateMutability: "payable",
+    inputs: [
+      { name: "name", type: "string" },
+      { name: "symbol", type: "string" },
+      { name: "story", type: "string" },
+      { name: "transistorSupply", type: "uint256" },
+      { name: "mintPrice", type: "uint256" },
+    ],
+    outputs: [
+      { name: "transistorsAddr", type: "address" },
+      { name: "circuitsAddr", type: "address" },
+    ],
+  },
+  {
+    type: "function",
+    name: "owed",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "withdraw",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "event",
+    name: "CPUCreated",
+    inputs: [
+      { name: "circuits", type: "address", indexed: true },
+      { name: "transistors", type: "address", indexed: true },
+      { name: "creator", type: "address", indexed: true },
+      { name: "name", type: "string", indexed: false },
+      { name: "supply", type: "uint256", indexed: false },
+      { name: "mintPrice", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
   {
     type: "function",
     name: "cpuCount",
@@ -290,5 +335,56 @@ export const transistorsAbi = [
     stateMutability: "view",
     inputs: [],
     outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "circuits",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "story",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "string" }],
+  },
+  {
+    type: "function",
+    name: "owed",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "withdraw",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "event",
+    name: "Minted",
+    inputs: [
+      { name: "to", type: "address", indexed: true },
+      { name: "id", type: "uint256", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+      { name: "paid", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "TransferSingle",
+    inputs: [
+      { name: "operator", type: "address", indexed: true },
+      { name: "from", type: "address", indexed: true },
+      { name: "to", type: "address", indexed: true },
+      { name: "id", type: "uint256", indexed: false },
+      { name: "value", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
   },
 ] as const;

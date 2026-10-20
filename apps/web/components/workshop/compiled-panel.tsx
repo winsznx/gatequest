@@ -1,10 +1,16 @@
 "use client";
 
 import { resolveCuratedCircuit } from "@gatequest/content";
-import { type Circuit, compile, verifyCompiled } from "@gatequest/logic";
+import {
+  type Circuit,
+  type CompileResult,
+  compile,
+  verifyCompiled,
+} from "@gatequest/logic";
 import { indexToBits, packBits } from "@gatequest/tapeout";
 import type { ReactElement, ReactNode } from "react";
 import { HexValue } from "@/components/ui/hex-value";
+import { IconPass } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Panel } from "@/components/ui/panel";
 import { joinWords } from "@/lib/hints";
@@ -15,10 +21,33 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "2 REF records, 74 bytes": only the kinds of element the netlist has. */
+function contents(compiled: CompiledCircuit): string {
+  const parts = [
+    compiled.refCount > 0
+      ? count(compiled.refCount, "REF record", "REF records")
+      : null,
+    compiled.nandCount > 0
+      ? count(compiled.nandCount, "NAND gate", "NAND gates")
+      : null,
+    count((compiled.bytes.length - 2) / 2, "byte", "bytes"),
+  ].filter((part) => part !== null);
+  return `${parts.join(", ")}.`;
+}
+
+export type CompiledCircuit = Extract<CompileResult, { ok: true }>;
+
 interface CompiledPanelProps {
   circuit: Circuit;
   /** What the panel's closing statement calls the board: "composition", "circuit". */
   noun: string;
+  /**
+   * What to offer for a board that compiled and whose bytes matched it on every row, such as
+   * publishing it. Without it the panel says the board runs only in this browser.
+   */
+  publishing?: (compiled: CompiledCircuit) => ReactNode;
+  /** Why there is no publishing, said in place of "runs only in your browser". */
+  unavailable?: string;
   children?: ReactNode;
 }
 
@@ -30,6 +59,8 @@ interface CompiledPanelProps {
 export function CompiledPanel({
   circuit,
   noun,
+  publishing,
+  unavailable,
   children,
 }: CompiledPanelProps): ReactElement {
   const compiled = compile(circuit);
@@ -49,10 +80,20 @@ export function CompiledPanel({
     >
       {compiled.ok ? (
         <>
-          <p className="text-ink">
-            {count(compiled.refCount, "REF record", "REF records")} and{" "}
-            {count(compiled.nandCount, "NAND gate", "NAND gates")},{" "}
-            {count((compiled.bytes.length - 2) / 2, "byte", "bytes")}.
+          {check?.equivalent ? (
+            <div className="space-y-1">
+              <p className="flex items-center gap-1.5 font-medium text-pass-ink">
+                <IconPass className="shrink-0" />
+                Matches your board on all {rows} rows
+              </p>
+              <p className="text-meta text-graphite">
+                GateQuest's own TAP-02 evaluator ran the compiled bytes on every
+                row in this browser and got the same outputs as your board.
+              </p>
+            </div>
+          ) : null}
+          <p className="text-meta text-graphite">
+            {contents(compiled)}
             {compiled.bufferedOutputs > 0
               ? ` ${count(compiled.bufferedOutputs, "NOT-NOT pair was", "NOT-NOT pairs were")} added so the outputs come last, as the processor requires.`
               : null}
@@ -83,12 +124,7 @@ export function CompiledPanel({
               </dd>
             </div>
           </dl>
-          {check?.equivalent ? (
-            <Notice
-              tone="pass"
-              title={`Compiled netlist matches your board on all ${rows} rows (checked in your browser with GateQuest's TAP-02 evaluator).`}
-            />
-          ) : check && check.unresolved.length > 0 ? (
+          {check?.equivalent ? null : check && check.unresolved.length > 0 ? (
             <Notice
               tone="caution"
               title="Some modules could not be checked here"
@@ -137,10 +173,13 @@ export function CompiledPanel({
           ) : null}
         </div>
       )}
-      <p className="text-meta text-graphite">
-        This {noun} runs only in your browser. Publishing it to X Layer needs a
-        wallet and comes next.
-      </p>
+      {publishing && compiled.ok && check?.equivalent ? (
+        publishing(compiled)
+      ) : (
+        <p className="text-meta text-graphite">
+          {unavailable ?? `This ${noun} runs only in your browser.`}
+        </p>
+      )}
       {children}
     </Panel>
   );

@@ -69,7 +69,9 @@ Desktop workshop (≥1280px): scene 35%, wiring board 45%, inspector 20% (at lea
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-900–1279px: scene on top at full width, board and inspector side by side below. Under 900px: scene on top, then a tray with tabs `Wire`, `Test`, `X Layer`; the strip stays pinned at the bottom. At 375px every core task (toggle sensors, read the source, share) works without horizontal scrolling, and wiring uses tap-to-connect with a pin picker.
+900–1279px: scene on top at full width, board and inspector side by side below. Under 900px: scene on top, then a tray with tabs `Wire`, `Test`, `X Layer`, and the tray modules' credits after the tabs; the strip stays pinned at the bottom. At 375px every core task (toggle sensors, read the source, share) works without horizontal scrolling, and wiring uses tap-to-connect with a pin picker.
+
+On a mission whose payoff is a REF composition (the press and the half adder), the X Layer tools (the compiled netlist, publishing and the prepublished parent) sit under the wiring board in the wide column from 900px up, and the inspector keeps the truth table and hints. Starting a run on X Layer brings the machine into view.
 
 Content is left-aligned. The scene is centred in its frame.
 

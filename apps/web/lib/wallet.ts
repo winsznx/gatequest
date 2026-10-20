@@ -218,12 +218,11 @@ interface WalletRequest {
 }
 
 /**
- * Hands a prepared transaction to the wallet, which signs and broadcasts it, and returns the hash.
- * Nothing reaches the wallet unless the transaction is well formed, the wallet is on X Layer and its
- * selected account is `tx.from`, all checked right before the request. Once the wallet answers, the
- * same wallet is asked where the transaction went. One that changed networks while its prompt was
- * open, or changed the request, is reported at once, with the hash, as SENT_ON_OTHER_CHAIN or
- * SENT_ALTERED, instead of leaving the caller to wait for the transaction on X Layer.
+ * Hands a prepared transaction to the wallet, which signs and broadcasts it, and returns the hash
+ * as soon as the wallet answers. Nothing reaches the wallet unless the transaction is well formed,
+ * the wallet is on X Layer and its selected account is `tx.from`, all checked right before the
+ * request. Where the wallet actually sent it is a separate question, checkSentTransaction, so a
+ * wallet that is slow to answer it can never hold up the hash.
  */
 export async function sendPreparedTransaction(
   provider: Eip1193Provider,
@@ -242,8 +241,73 @@ export async function sendPreparedTransaction(
       `The wallet answered eth_sendTransaction with ${describeValue(hash)}, not a transaction hash.`,
     );
   }
-  await assertSentAsPrepared(provider, hash, request);
   return hash;
+}
+
+/** What the wallet's own record of a transaction it sent says about it. */
+export type SentCheck =
+  /** The record names X Layer and the prepared recipient, value and calldata. */
+  | { kind: "as-prepared" }
+  /** The wallet had no record in time, or one that names no chain, so X Layer decides. */
+  | { kind: "unknown" }
+  /** The record names another chain. A transaction signed for it can never land on X Layer. */
+  | { kind: "other-chain"; chainId: number }
+  /** The record carries another recipient, value or calldata than GateQuest prepared. */
+  | { kind: "altered"; fields: string[] };
+
+/** How long the wallet gets to answer where it sent a transaction. Silence after that means unknown. */
+export const FOLLOW_UP_TIMEOUT_MS = 3_000;
+
+/**
+ * Asks the wallet for its own record of `hash`, with a deadline. Only that record counts: the chain
+ * the wallet is on now says nothing about where an earlier prompt sent the transaction, since the
+ * user can switch networks while a prompt is open and many wallets bind a request to the network
+ * it arrived on. A wallet that cannot say leaves the question to the receipt on X Layer.
+ */
+export async function checkSentTransaction(
+  provider: Eip1193Provider,
+  hash: Hex,
+  tx: PreparedTransaction,
+  timeoutMs: number = FOLLOW_UP_TIMEOUT_MS,
+): Promise<SentCheck> {
+  const sent = await answerWithin(
+    provider.request({ method: "eth_getTransactionByHash", params: [hash] }),
+    timeoutMs,
+  );
+  if (!isRecord(sent)) return { kind: "unknown" };
+  const chainId = quantityOf(sent.chainId);
+  if (chainId !== null && chainId !== X_LAYER.chainId) {
+    return { kind: "other-chain", chainId };
+  }
+  const changed = alteredFields(sent, walletRequest(tx));
+  if (changed.length > 0) return { kind: "altered", fields: changed };
+  return chainId === null ? { kind: "unknown" } : { kind: "as-prepared" };
+}
+
+/**
+ * The failure a sent check reports, or null when nothing in it says the transaction went anywhere
+ * but X Layer as prepared. It keeps the hash: the transaction exists, and must not be forgotten.
+ */
+export function sentCheckError(
+  check: SentCheck,
+  hash: Hex,
+): WalletError | null {
+  switch (check.kind) {
+    case "other-chain":
+      return new WalletError(
+        "SENT_ON_OTHER_CHAIN",
+        `The wallet reports that it sent ${hash} on chain ${check.chainId}, not X Layer (${X_LAYER.chainId}).`,
+        { txHash: hash, chainId: check.chainId },
+      );
+    case "altered":
+      return new WalletError(
+        "SENT_ALTERED",
+        `The wallet reports that it sent ${hash} with a different ${check.fields.join(", ")} than GateQuest prepared.`,
+        { txHash: hash },
+      );
+    default:
+      return null;
+  }
 }
 
 /** The request for a well-formed prepared transaction; INVALID_TRANSACTION, before any wallet call, for any other. */
@@ -306,43 +370,6 @@ async function assertSelectedAccount(
   }
 }
 
-/**
- * Where the wallet sent `hash`: the transaction's own chainId when the wallet can look it up,
- * otherwise the chain the wallet is on now. A transaction it can look up must also carry the
- * prepared recipient, value and calldata. When the wallet can answer neither question, the hash is
- * still returned, and confirmTapeout checks the transaction on X Layer.
- */
-async function assertSentAsPrepared(
-  provider: Eip1193Provider,
-  hash: Hex,
-  request: WalletRequest,
-): Promise<void> {
-  const walletChain = await answerOrNull(readChainId(provider));
-  const sent = await answerOrNull(
-    provider.request({ method: "eth_getTransactionByHash", params: [hash] }),
-  );
-  const transaction = isRecord(sent) ? sent : null;
-  const chainId =
-    (transaction === null ? null : quantityOf(transaction.chainId)) ??
-    walletChain;
-  if (chainId !== null && chainId !== X_LAYER.chainId) {
-    throw new WalletError(
-      "SENT_ON_OTHER_CHAIN",
-      `The wallet sent ${hash} on chain ${chainId}, not X Layer (${X_LAYER.chainId}).`,
-      { txHash: hash, chainId },
-    );
-  }
-  const changed =
-    transaction === null ? [] : alteredFields(transaction, request);
-  if (changed.length > 0) {
-    throw new WalletError(
-      "SENT_ALTERED",
-      `The wallet sent ${hash} with a different ${changed.join(", ")} than GateQuest prepared.`,
-      { txHash: hash },
-    );
-  }
-}
-
 /** Fields of the transaction a wallet reports that differ from the request; a field it leaves out is not compared. */
 function alteredFields(
   sent: Record<string, unknown>,
@@ -366,15 +393,28 @@ function alteredFields(
   ].filter((field) => field !== undefined);
 }
 
-/** The answer, or null when the wallet could not give one. */
-async function answerOrNull<T>(answer: Promise<T>): Promise<T | null> {
-  try {
-    return await answer;
-  } catch {
-    // These follow-up questions come after the wallet sent the transaction. Failing on one would
-    // lose the hash, and confirmTapeout checks the transaction on X Layer anyway.
-    return null;
-  }
+/**
+ * The answer, or null when the wallet gave none within `timeoutMs`. Follow-up questions come after
+ * the wallet sent the transaction, so a wallet that fails or never answers one only means its
+ * record is unknown, and the receipt on X Layer decides.
+ */
+function answerWithin<T>(
+  answer: Promise<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    answer.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
 }
 
 function quantityOf(value: unknown): number | null {
@@ -398,9 +438,9 @@ const COPY: Record<WalletErrorCode, string> = {
   INVALID_TRANSACTION:
     "This transaction wasn't prepared correctly, so GateQuest didn't hand it to your wallet. Nothing was sent.",
   SENT_ON_OTHER_CHAIN:
-    "Your wallet sent this transaction on another network, not X Layer, so it publishes nothing on X Layer. Check your wallet's activity to see what it did there before you try again.",
+    "Your wallet reports that it sent this transaction on another network, not X Layer. GateQuest looks for it on X Layer before it offers to send anything again.",
   SENT_ALTERED:
-    "Your wallet sent a transaction that differs from the one GateQuest prepared. Check your wallet's activity before you try again.",
+    "Your wallet reports that it sent a transaction that differs from the one GateQuest prepared. GateQuest looks for it on X Layer before it offers to send anything again.",
   UNKNOWN:
     "Your wallet reported a problem. Check its activity list before you try again, in case the request went through.",
 };

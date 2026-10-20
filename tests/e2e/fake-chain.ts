@@ -2,79 +2,54 @@ import type { BrowserContext, Route } from "@playwright/test";
 import {
   type Address,
   decodeFunctionData,
-  encodeAbiParameters,
   encodeFunctionData,
-  encodeFunctionResult,
   type Hex,
-  hexToBytes,
+  isAddress,
   isAddressEqual,
+  toFunctionSelector,
   toHex,
 } from "viem";
 import {
-  CURATED_MODULES,
-  type CuratedModule,
-  resolveCuratedCircuit,
-} from "../../packages/content/src/index";
-import {
-  type Bit,
   circuitsAbi,
-  decodeNetlist,
-  evaluateCombinational,
   factoryAbi,
-  packBits,
-  unpackBits,
+  transistorsAbi,
   X_LAYER,
 } from "../../packages/tapeout/src/index";
+import { beaconAbi } from "../../packages/tapeout/src/pins";
+import { E2E_SEEDS } from "./e2e-seeds";
+import {
+  type CallRequest,
+  type FakeCircuit,
+  FakeTapeout,
+  GAS_PRICE,
+  multicall3Abi,
+  Revert,
+  type SentTransaction,
+} from "./fake-tapeout";
+
+export type { FakeCircuit } from "./fake-tapeout";
 
 /**
  * A small stand-in for X Layer that the browser reaches through page routes. It answers the
- * JSON-RPC the app's TapeoutReader sends (eth_chainId, eth_call to Multicall3, the factory
- * and the processors) from the curated registry: eval runs the pinned netlist through
- * TapeOut's own evaluator, so the answer never comes from the app's cached truth table.
- * Every eth_call reports a fresh block, so two answers are always told apart by block.
+ * JSON-RPC the app sends (the TapeoutReader's reads, and the quotes and confirmations of the write
+ * paths) from FakeTapeout, an in-memory TapeOut deployment: eval runs the pinned netlist through
+ * TapeOut's own evaluator, so the answer never comes from the app's cached truth table. Every
+ * eth_call at "latest" reports a fresh block, so two answers are always told apart by block. The
+ * tests' wallet sends its transactions here too, and they are mined at once.
  */
-
-/** Multicall3 as the reader calls it; the selectors are the ones the reader encodes. */
-const multicall3Abi = [
-  {
-    type: "function",
-    name: "aggregate3",
-    stateMutability: "payable",
-    inputs: [
-      {
-        name: "calls",
-        type: "tuple[]",
-        components: [
-          { name: "target", type: "address" },
-          { name: "allowFailure", type: "bool" },
-          { name: "callData", type: "bytes" },
-        ],
-      },
-    ],
-    outputs: [
-      {
-        name: "returnData",
-        type: "tuple[]",
-        components: [
-          { name: "success", type: "bool" },
-          { name: "returnData", type: "bytes" },
-        ],
-      },
-    ],
-  },
-  {
-    type: "function",
-    name: "getBlockNumber",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [{ name: "blockNumber", type: "uint256" }],
-  },
-] as const;
 
 const GET_BLOCK_NUMBER = encodeFunctionData({
   abi: multicall3Abi,
   functionName: "getBlockNumber",
 });
+
+/** Every function the fake contracts have, by selector, to name a call in the journal. */
+const FUNCTION_NAMES: ReadonlyMap<string, string> = new Map(
+  [...circuitsAbi, ...transistorsAbi, ...factoryAbi, ...beaconAbi].flatMap(
+    (item): [string, string][] =>
+      item.type === "function" ? [[toFunctionSelector(item), item.name]] : [],
+  ),
+);
 
 /** One eval the app asked for: a circuit and its packed inputs. */
 export interface EvalCall {
@@ -91,6 +66,11 @@ export type ChainCall =
   | { kind: "eval"; eval: EvalCall }
   | { kind: "circuitInfo" | "netlist" | "ownerOf"; cpu: Address; id: bigint }
   | { kind: "isCPU"; cpu: Address }
+  /** Any other eth_call, named by the function it calls ("unknown" for none of TapeOut's). */
+  | { kind: "call"; to: Address; functionName: string }
+  | { kind: "estimateGas"; to: Address; functionName: string }
+  | { kind: "receipt"; hash: Hex }
+  | { kind: "transaction"; hash: Hex }
   | { kind: "other"; method: string };
 
 export interface ChainRequest {
@@ -105,30 +85,14 @@ export type ChainFailure =
   /** The endpoint answers this HTTP status with an HTML body. */
   | { kind: "http"; status: number };
 
-/**
- * A circuit outside the curated registry, on a processor the factory registered. Its eval runs
- * its netlist unless `answer` says otherwise, which stands for a processor whose answers
- * differ from the netlist it stores.
- */
-export interface FakeCircuit {
-  cpu: Address;
-  id: bigint;
-  nIn: number;
-  nOut: number;
-  gateCount: number;
-  netlist: Hex;
-  owner: Address;
-  answer?: (inputs: readonly Bit[]) => Bit[];
-}
-
 export interface FakeChainOptions {
-  /** The block the first eth_call reports. */
+  /** The block the first eth_call reports, less one. */
   firstBlock?: bigint;
   /** Milliseconds to wait before answering. */
   delayMs?: (request: ChainRequest) => number;
   /** Fail instead of answering. */
   fail?: (request: ChainRequest) => ChainFailure | undefined;
-  /** Circuits served besides the curated ones. */
+  /** Circuits served besides, or in place of, the curated and seeded ones. */
   circuits?: readonly FakeCircuit[];
 }
 
@@ -157,6 +121,10 @@ interface PendingHold {
   taken: boolean;
 }
 
+type RpcReply =
+  | { result: unknown }
+  | { error: { code: number; message: string; data?: Hex } };
+
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "POST, OPTIONS",
@@ -171,71 +139,56 @@ export function endpointOf(url: URL): string | undefined {
   );
 }
 
-/** What eth_call serves for one circuit: its pins, its netlist, its owner and its eval. */
-interface ServedCircuit {
-  nIn: number;
-  nOut: number;
-  nState: number;
-  gateCount: number;
-  netlist: Hex;
-  owner: Address;
-  evaluate: (inputs: readonly Bit[]) => Bit[];
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-function curatedAt(cpu: Address, id: bigint): CuratedModule | undefined {
-  return CURATED_MODULES.find(
-    (module) =>
-      isAddressEqual(module.cpu, cpu) && module.circuitId === id.toString(),
-  );
+function isHex(value: unknown): value is Hex {
+  return typeof value === "string" && /^0x[0-9a-fA-F]*$/.test(value);
 }
 
-function isProcessor(cpu: Address): boolean {
-  return CURATED_MODULES.some((module) => isAddressEqual(module.cpu, cpu));
-}
-
-/** A netlist run by TapeOut's evaluator, with REFs to curated circuits resolved. */
-function runNetlist(netlist: Hex, nIn: number, nOut: number) {
-  return (inputs: readonly Bit[]): Bit[] =>
-    evaluateCombinational(
-      {
-        nIn,
-        nOut,
-        elements: decodeNetlist(hexToBytes(netlist), nIn),
-      },
-      inputs,
-      resolveCuratedCircuit,
-    );
-}
-
-/** Error(string) revert data, as a processor reverts with require(..., reason). */
-function revertData(reason: string): Hex {
-  return `0x08c379a0${encodeAbiParameters([{ type: "string" }], [reason]).slice(2)}`;
-}
-
-class Revert extends Error {
-  constructor(readonly reason: string) {
-    super(`execution reverted: ${reason}`);
+/** The call object of an eth_call or eth_estimateGas, as the app sends it. */
+function callRequest(value: unknown): CallRequest {
+  if (
+    !isRecord(value) ||
+    typeof value.to !== "string" ||
+    !isAddress(value.to, { strict: false }) ||
+    !isHex(value.data)
+  ) {
+    throw new Error(`not a call object: ${JSON.stringify(value)}`);
   }
+  const from =
+    typeof value.from === "string" && isAddress(value.from, { strict: false })
+      ? value.from
+      : undefined;
+  return {
+    to: value.to,
+    data: value.data,
+    ...(from === undefined ? {} : { from }),
+    ...(isHex(value.value) ? { value: value.value } : {}),
+  };
+}
+
+function functionNameOf(data: Hex): string {
+  return FUNCTION_NAMES.get(data.slice(0, 10).toLowerCase()) ?? "unknown";
 }
 
 function decodeEval(cpu: Address, data: Hex): EvalCall | undefined {
+  if (functionNameOf(data) !== "eval") return undefined;
   const decoded = decodeFunctionData({ abi: circuitsAbi, data });
   if (decoded.functionName !== "eval") return undefined;
   const [id, inputs] = decoded.args;
   return { cpu, id, inputs };
 }
 
-function describeCall(method: string, params: readonly unknown[]): ChainCall {
-  if (method === "eth_chainId") return { kind: "chainId" };
-  if (method === "eth_blockNumber") return { kind: "blockNumber" };
-  if (method !== "eth_call") return { kind: "other", method };
-  const [request] = params as [{ to: Address; data: Hex }];
-  if (isAddressEqual(request.to, X_LAYER.multicall3)) {
-    const decoded = decodeFunctionData({
-      abi: multicall3Abi,
-      data: request.data,
-    });
-    if (decoded.functionName !== "aggregate3") return { kind: "other", method };
+function describeEthCall(request: CallRequest): ChainCall {
+  const { to, data } = request;
+  const functionName = functionNameOf(data);
+  if (isAddressEqual(to, X_LAYER.multicall3)) {
+    const decoded = decodeFunctionData({ abi: multicall3Abi, data });
+    if (decoded.functionName !== "aggregate3") {
+      return { kind: "call", to, functionName: decoded.functionName };
+    }
     const [calls] = decoded.args;
     const evals = calls.flatMap((call) =>
       call.callData === GET_BLOCK_NUMBER
@@ -244,27 +197,60 @@ function describeCall(method: string, params: readonly unknown[]): ChainCall {
     );
     return { kind: "aggregate", evals };
   }
-  if (isAddressEqual(request.to, X_LAYER.factory)) {
-    const decoded = decodeFunctionData({ abi: factoryAbi, data: request.data });
+  if (isAddressEqual(to, X_LAYER.factory) && functionName === "isCPU") {
+    const decoded = decodeFunctionData({ abi: factoryAbi, data });
     if (decoded.functionName === "isCPU") {
       return { kind: "isCPU", cpu: decoded.args[0] };
     }
-    return { kind: "other", method };
   }
-  const decoded = decodeFunctionData({ abi: circuitsAbi, data: request.data });
-  switch (decoded.functionName) {
-    case "eval": {
-      const [id, inputs] = decoded.args;
-      return { kind: "eval", eval: { cpu: request.to, id, inputs } };
+  if (
+    functionName === "eval" ||
+    functionName === "circuitInfo" ||
+    functionName === "netlist" ||
+    functionName === "ownerOf"
+  ) {
+    const decoded = decodeFunctionData({ abi: circuitsAbi, data });
+    switch (decoded.functionName) {
+      case "eval": {
+        const [id, inputs] = decoded.args;
+        return { kind: "eval", eval: { cpu: to, id, inputs } };
+      }
+      case "circuitInfo":
+      case "netlist":
+      case "ownerOf":
+        return { kind: decoded.functionName, cpu: to, id: decoded.args[0] };
+      default:
+        break;
     }
-    case "circuitInfo":
-    case "netlist":
-    case "ownerOf":
+  }
+  return { kind: "call", to, functionName };
+}
+
+function describeCall(method: string, params: readonly unknown[]): ChainCall {
+  const [first] = params;
+  switch (method) {
+    case "eth_chainId":
+      return { kind: "chainId" };
+    case "eth_blockNumber":
+      return { kind: "blockNumber" };
+    case "eth_call":
+      return describeEthCall(callRequest(first));
+    case "eth_estimateGas": {
+      const request = callRequest(first);
       return {
-        kind: decoded.functionName,
-        cpu: request.to,
-        id: decoded.args[0],
+        kind: "estimateGas",
+        to: request.to,
+        functionName: functionNameOf(request.data),
       };
+    }
+    case "eth_getTransactionReceipt":
+      return isHex(first)
+        ? { kind: "receipt", hash: first }
+        : { kind: "other", method };
+    case "eth_getTransactionByHash":
+      return isHex(first)
+        ? { kind: "transaction", hash: first }
+        : { kind: "other", method };
     default:
       return { kind: "other", method };
   }
@@ -272,47 +258,18 @@ function describeCall(method: string, params: readonly unknown[]): ChainCall {
 
 export class FakeChain {
   readonly journal: JournalEntry[] = [];
-  private block: bigint;
+  /** The TapeOut deployment behind the answers, which a test can change or inspect. */
+  readonly tapeout: FakeTapeout;
   private failure: FakeChainOptions["fail"];
   private readonly holds: PendingHold[] = [];
 
   constructor(private readonly options: FakeChainOptions = {}) {
-    this.block = options.firstBlock ?? 73_700_000n;
+    this.tapeout = new FakeTapeout({
+      firstBlock: options.firstBlock ?? 73_700_000n,
+      seeds: E2E_SEEDS,
+      ...(options.circuits ? { circuits: options.circuits } : {}),
+    });
     this.failure = options.fail;
-  }
-
-  /** The circuit at (cpu, id): a curated module running its pinned netlist, or an extra one. */
-  private circuitAt(cpu: Address, id: bigint): ServedCircuit | undefined {
-    const extra = this.options.circuits?.find(
-      (circuit) => isAddressEqual(circuit.cpu, cpu) && circuit.id === id,
-    );
-    if (extra) {
-      return {
-        ...extra,
-        nState: 0,
-        evaluate:
-          extra.answer ?? runNetlist(extra.netlist, extra.nIn, extra.nOut),
-      };
-    }
-    const module = curatedAt(cpu, id);
-    if (module === undefined) return undefined;
-    return {
-      nIn: module.nIn,
-      nOut: module.nOut,
-      nState: module.nState,
-      gateCount: module.gateCount,
-      netlist: module.netlist,
-      owner: module.currentOwner,
-      evaluate: runNetlist(module.netlist, module.nIn, module.nOut),
-    };
-  }
-
-  /** The outputs eval returns, packed LSB-first; reverts for a circuit that does not exist. */
-  private evaluate(call: EvalCall): Hex {
-    const circuit = this.circuitAt(call.cpu, call.id);
-    if (circuit === undefined) throw new Revert("no circuit");
-    const bits = unpackBits(hexToBytes(call.inputs), circuit.nIn);
-    return packBits(circuit.evaluate(bits));
   }
 
   /** Routes every X Layer RPC endpoint of the context to this chain. */
@@ -354,6 +311,27 @@ export class FakeChain {
       return call.kind === "eval" ? [call.eval] : [];
     });
   }
+
+  // ------------------------------------------------------------ what the tests' wallet asks
+
+  /** The chain a wallet on this network reports. */
+  chainId(): number {
+    return X_LAYER.chainId;
+  }
+
+  /**
+   * A JSON-RPC request from the tests' wallet, which reaches the chain directly rather than
+   * through the page: eth_sendTransaction mines the transaction at once. The browser's own
+   * requests are journaled; these are not.
+   */
+  async request(method: string, params: readonly unknown[]): Promise<unknown> {
+    const reply = this.answer(method, params);
+    if ("error" in reply)
+      throw new RpcError(reply.error.code, reply.error.message);
+    return reply.result;
+  }
+
+  // ------------------------------------------------------------------------- JSON-RPC
 
   private async handle(route: Route, endpoint: string): Promise<void> {
     const request = route.request();
@@ -425,18 +403,54 @@ export class FakeChain {
   private answer(
     method: string,
     params: readonly unknown[],
-    entry: JournalEntry,
-  ):
-    | { result: unknown }
-    | { error: { code: number; message: string; data?: Hex } } {
+    entry?: JournalEntry,
+  ): RpcReply {
+    const { tapeout } = this;
+    const [first, second] = params;
     try {
       switch (method) {
         case "eth_chainId":
           return { result: toHex(X_LAYER.chainId) };
         case "eth_blockNumber":
-          return { result: toHex(this.block) };
-        case "eth_call":
-          return { result: this.call(params, entry) };
+          return { result: toHex(tapeout.head) };
+        case "eth_gasPrice":
+          return { result: toHex(GAS_PRICE) };
+        case "eth_call": {
+          const block =
+            second === undefined || second === "latest"
+              ? tapeout.nextBlock()
+              : tapeout.blockOf(second);
+          if (entry) entry.block = block;
+          return { result: tapeout.call(callRequest(first), block) };
+        }
+        case "eth_estimateGas":
+          return {
+            result: toHex(
+              tapeout.estimateGas(callRequest(first), tapeout.blockOf(second)),
+            ),
+          };
+        case "eth_getCode":
+          return isHex(first)
+            ? { result: tapeout.code(first, tapeout.blockOf(second)) }
+            : invalidParams(method);
+        case "eth_getStorageAt":
+          return isHex(first) && isHex(second)
+            ? { result: tapeout.storage(first, second) }
+            : invalidParams(method);
+        case "eth_getTransactionReceipt":
+          return isHex(first)
+            ? { result: tapeout.receipt(first) }
+            : invalidParams(method);
+        case "eth_getTransactionByHash":
+          return isHex(first)
+            ? { result: tapeout.transaction(first) }
+            : invalidParams(method);
+        case "eth_sendTransaction": {
+          const tx = sentTransaction(first);
+          return tx === null
+            ? invalidParams(method)
+            : { result: tapeout.send(tx) };
+        }
         default:
           return {
             error: {
@@ -448,131 +462,44 @@ export class FakeChain {
     } catch (error) {
       if (error instanceof Revert) {
         return {
-          error: {
-            code: 3,
-            message: error.message,
-            data: revertData(error.reason),
-          },
+          error: { code: 3, message: error.message, data: error.data },
         };
       }
       throw error;
     }
   }
+}
 
-  private call(params: readonly unknown[], entry: JournalEntry): Hex {
-    const [request, tag] = params as [
-      { to: Address; data: Hex },
-      string | undefined,
-    ];
-    const block =
-      tag !== undefined && tag !== "latest" ? BigInt(tag) : this.nextBlock();
-    entry.block = block;
-
-    if (isAddressEqual(request.to, X_LAYER.multicall3)) {
-      const decoded = decodeFunctionData({
-        abi: multicall3Abi,
-        data: request.data,
-      });
-      if (decoded.functionName !== "aggregate3")
-        throw new Revert("unknown call");
-      const [calls] = decoded.args;
-      const results = calls.map((call) => {
-        if (
-          isAddressEqual(call.target, X_LAYER.multicall3) &&
-          call.callData === GET_BLOCK_NUMBER
-        ) {
-          return {
-            success: true,
-            returnData: encodeFunctionResult({
-              abi: multicall3Abi,
-              functionName: "getBlockNumber",
-              result: block,
-            }),
-          };
-        }
-        const evaluation = decodeEval(call.target, call.callData);
-        if (evaluation === undefined) throw new Revert("unknown call");
-        return {
-          success: true,
-          returnData: encodeFunctionResult({
-            abi: circuitsAbi,
-            functionName: "eval",
-            result: this.evaluate(evaluation),
-          }),
-        };
-      });
-      return encodeFunctionResult({
-        abi: multicall3Abi,
-        functionName: "aggregate3",
-        result: results,
-      });
-    }
-
-    if (isAddressEqual(request.to, X_LAYER.factory)) {
-      const decoded = decodeFunctionData({
-        abi: factoryAbi,
-        data: request.data,
-      });
-      if (decoded.functionName !== "isCPU") throw new Revert("unknown call");
-      return encodeFunctionResult({
-        abi: factoryAbi,
-        functionName: "isCPU",
-        result: isProcessor(decoded.args[0]),
-      });
-    }
-
-    // An address with no code answers an eth_call with no data.
-    if (!isProcessor(request.to)) return "0x";
-    const decoded = decodeFunctionData({
-      abi: circuitsAbi,
-      data: request.data,
-    });
-    if (decoded.functionName === "eval") {
-      const [id, inputs] = decoded.args;
-      return encodeFunctionResult({
-        abi: circuitsAbi,
-        functionName: "eval",
-        result: this.evaluate({ cpu: request.to, id, inputs }),
-      });
-    }
-    if (
-      decoded.functionName !== "circuitInfo" &&
-      decoded.functionName !== "netlist" &&
-      decoded.functionName !== "ownerOf"
-    ) {
-      throw new Revert("unknown call");
-    }
-    const circuit = this.circuitAt(request.to, decoded.args[0]);
-    if (circuit === undefined) throw new Revert("no circuit");
-    switch (decoded.functionName) {
-      case "circuitInfo":
-        return encodeFunctionResult({
-          abi: circuitsAbi,
-          functionName: "circuitInfo",
-          result: [
-            circuit.nIn,
-            circuit.nOut,
-            circuit.nState,
-            circuit.gateCount,
-          ],
-        });
-      case "netlist":
-        return encodeFunctionResult({
-          abi: circuitsAbi,
-          functionName: "netlist",
-          result: circuit.netlist,
-        });
-      case "ownerOf":
-        return encodeFunctionResult({
-          abi: circuitsAbi,
-          functionName: "ownerOf",
-          result: circuit.owner,
-        });
-    }
+/** A JSON-RPC error answer, thrown to the wallet as an EIP-1193 provider error would be. */
+class RpcError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
   }
+}
 
-  private nextBlock(): bigint {
-    this.block += 1n;
-    return this.block;
+/** eth_sendTransaction's transaction object, or null when it lacks a field the chain needs. */
+function sentTransaction(value: unknown): SentTransaction | null {
+  if (!isRecord(value)) return null;
+  const { from, to, data, value: wei, gas } = value;
+  if (
+    typeof from !== "string" ||
+    !isAddress(from, { strict: false }) ||
+    typeof to !== "string" ||
+    !isAddress(to, { strict: false }) ||
+    !isHex(data) ||
+    !isHex(wei) ||
+    !isHex(gas)
+  ) {
+    return null;
   }
+  return { from, to, data, value: BigInt(wei), gas: BigInt(gas) };
+}
+
+function invalidParams(method: string): RpcReply {
+  return {
+    error: { code: -32602, message: `invalid params for ${method}` },
+  };
 }

@@ -1,0 +1,337 @@
+{
+  "format": "gatequest-fork-ui-rehearsal/1",
+  "statement": "Fork data. Everything below happened on a local anvil fork of X Layer mainnet, driven through the GateQuest app in a Chromium browser with a test wallet that sent every transaction from an address anvil impersonated. No processor, circuit, mint or transaction recorded here exists on X Layer, and none of it was signed with a key.",
+  "startedAt": "2026-10-20T02:02:13.865Z",
+  "outcome": "passed",
+  "fork": {
+    "rpc": "http://127.0.0.1:8717",
+    "client": "anvil/v1.7.1",
+    "chainId": 196,
+    "forkUrl": "http://127.0.0.1:8718",
+    "forkBlockNumber": 73691628,
+    "hardFork": "Bpo1"
+  },
+  "wallet": {
+    "role": "fork-ui-wallet",
+    "address": "0x21563178DabDeeD6Cbd281b6c4249f12BE73032e",
+    "derivedFrom": "gatequest/rehearse-seed/fork-ui-wallet",
+    "atForkBlock": {
+      "balanceWei": "0",
+      "nonce": 0,
+      "code": "0x"
+    },
+    "fundedOnForkWei": "1000000000000000000",
+    "impersonatedOnFork": true,
+    "how": "A Playwright-injected EIP-6963 wallet (tests/e2e/fake-wallet.ts) handed every eth_sendTransaction to anvil from this impersonated address. It holds no key and signed nothing."
+  },
+  "builds": [
+    {
+      "phase": "setup",
+      "NEXT_PUBLIC_PUBLISH_RPC_URL": "http://127.0.0.1:8717",
+      "NEXT_PUBLIC_PUBLISH_ALLOW_LOCAL_FORK": "1",
+      "distDir": ".next-fork",
+      "buildMs": "3723"
+    },
+    {
+      "phase": "publish",
+      "NEXT_PUBLIC_PUBLISH_RPC_URL": "http://127.0.0.1:8717",
+      "NEXT_PUBLIC_PUBLISH_ALLOW_LOCAL_FORK": "1",
+      "NEXT_PUBLIC_PUBLISH_TARGET_CPU": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+      "distDir": ".next-fork",
+      "buildMs": "3277"
+    }
+  ],
+  "processor": {
+    "pageLead": "GateQuest publishes learners' parent circuits on a TapeOut processor of its own. This page creates that processor once, from your wallet, and checks on the local fork of X Layer what the transaction did.",
+    "forkBannerShown": true,
+    "review": {
+      "Name": "GateQuest",
+      "Symbol": "GQ",
+      "Story": "Parent circuits that GateQuest learners wire together from circuits other people published.",
+      "Supply": "10,000 transistors",
+      "Mint price": "0 OKB, so a mint costs only TapeOut's protocol fee",
+      "Sent to": "the TapeOut factory 0x1f09…0761 [0x1f09DAeFA827f02CBb40967cc91b259763760761]",
+      "Signed by": "0x2156…032e [0x21563178DabDeeD6Cbd281b6c4249f12BE73032e]",
+      "New processor": "0x801D…7B08 from the dry run. It can differ if someone else creates a processor first. [0x801D91fd7859344672eEfEeEb8730F22Aa817B08]",
+      "Deploy fee": "0.0066 OKB exactly",
+      "Gas": "about 0.000909 OKB an estimate: up to 902,081 gas at 1.01 gwei",
+      "In all": "about 0.00751 OKB"
+    },
+    "result": {
+      "Processor": "0x801D…7B08 [0x801D91fd7859344672eEfEeEb8730F22Aa817B08]",
+      "Transistors": "0x5441…3da0 [0x544100305fe35cB8940AD8477402190231f23da0]",
+      "Creator": "0x2156…032e [0x21563178DabDeeD6Cbd281b6c4249f12BE73032e]",
+      "Transaction": "0xe48f0529…305a68 [0xe48f05298bb368982a82a957b5f8bd4e240d8bb24586a5ecdbea84665d305a68]",
+      "Block": "73,691,629",
+      "Paid": "0.007346317313049792 OKB"
+    },
+    "checks": [
+      {
+        "outcome": "Passed",
+        "title": "The mined transaction is the one quoted",
+        "detail": "0x2156…032e sent the quoted createCPU call to the TapeOut factory with the quoted deployFee of 6600000000000000 wei."
+      },
+      {
+        "outcome": "Passed",
+        "title": "TapeOut's contracts ran the reviewed code",
+        "detail": "At block 73691629, TapeOut's factory and both beacons run the code GateQuest reviewed."
+      },
+      {
+        "outcome": "Passed",
+        "title": "The factory recorded the new processor",
+        "detail": "The TapeOut factory emitted CPUCreated for processor 0x801D…7B08 with transistors 0x5441…3da0, created by 0x2156…032e as \"GateQuest\" with a supply of 10,000 at 0 wei each."
+      },
+      {
+        "outcome": "Passed",
+        "title": "The factory registered it, and its two contracts name each other",
+        "detail": "At block 73691629, the TapeOut factory lists 0x801D…7B08 as a processor, and it and transistors 0x5441…3da0 name each other."
+      },
+      {
+        "outcome": "Passed",
+        "title": "Both of its contracts run the reviewed proxy code",
+        "detail": "At block 73691629, processor 0x801D…7B08 and transistors 0x5441…3da0 run the proxy code GateQuest reviewed."
+      },
+      {
+        "outcome": "Passed",
+        "title": "Its name, symbol, story, supply and price read back as quoted",
+        "detail": "At block 73691629, the processor reads back as \"GateQuest\" (GQ), created by 0x2156…032e, with a supply cap of 10,000, a mint price of 0 wei and the quoted story."
+      }
+    ],
+    "receipt": {
+      "hash": "0xe48f05298bb368982a82a957b5f8bd4e240d8bb24586a5ecdbea84665d305a68",
+      "status": "0x1",
+      "blockNumber": "73691629",
+      "gasUsed": "740476",
+      "effectiveGasPrice": "1007888592",
+      "logs": [
+        {
+          "address": "0x544100305fe35cB8940AD8477402190231f23da0",
+          "topics": [
+            "0x1cf3b03a6cf19fa2baba4df148e9dcabedea7f8a5c07840e207e5c089be95d3e",
+            "0x0000000000000000000000001059ad62cabb6a6925bb65aa617300556c60a51b"
+          ],
+          "data": "0x"
+        },
+        {
+          "address": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+          "topics": [
+            "0x1cf3b03a6cf19fa2baba4df148e9dcabedea7f8a5c07840e207e5c089be95d3e",
+            "0x000000000000000000000000f70d1ed4f62cf3780157b0b421b7e2f45bd0991c"
+          ],
+          "data": "0x"
+        },
+        {
+          "address": "0x544100305fe35cB8940AD8477402190231f23da0",
+          "topics": [
+            "0xc7f505b2f371ae2175ee4913f4499e1f2633a7b5936321eed1cdaeb6115181d2"
+          ],
+          "data": "0x0000000000000000000000000000000000000000000000000000000000000001"
+        },
+        {
+          "address": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+          "topics": [
+            "0xc7f505b2f371ae2175ee4913f4499e1f2633a7b5936321eed1cdaeb6115181d2"
+          ],
+          "data": "0x0000000000000000000000000000000000000000000000000000000000000001"
+        },
+        {
+          "address": "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+          "topics": [
+            "0x2e8868f18a1eaf0222b5b09484fdf12163e9741393f8457cd79d2ae42b2d2290",
+            "0x000000000000000000000000801d91fd7859344672eefeeeb8730f22aa817b08",
+            "0x000000000000000000000000544100305fe35cb8940ad8477402190231f23da0",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e"
+          ],
+          "data": "0x00000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000002710000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000094761746551756573740000000000000000000000000000000000000000000000"
+        }
+      ]
+    },
+    "cpuCreated": {
+      "circuits": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+      "transistors": "0x544100305fe35cB8940AD8477402190231f23da0",
+      "creator": "0x21563178DabDeeD6Cbd281b6c4249f12BE73032e",
+      "name": "GateQuest",
+      "supply": "10000",
+      "mintPrice": "0"
+    }
+  },
+  "mint": {
+    "review": {
+      "Mints": "1 NAND transistor",
+      "On": "GateQuest 0x5441…3da0 [0x544100305fe35cB8940AD8477402190231f23da0]",
+      "Minted so far": "0 of 10,000",
+      "Signed by": "0x2156…032e [0x21563178DabDeeD6Cbd281b6c4249f12BE73032e]",
+      "Mint payment": "0.00066 OKB exactly",
+      "Gas": "about 0.000171 OKB an estimate: up to 169,941 gas at 1.01 gwei",
+      "In all": "about 0.000831 OKB"
+    },
+    "result": {
+      "NAND you hold": "1",
+      "Transaction": "0x1dde01bf…99719d [0x1dde01bf2b869a438d4537ec3074f02a07cbe3cc692ffe9c236be65d5d99719d]",
+      "Block": "73,691,630",
+      "Paid": "0.000798650427384928 OKB"
+    },
+    "checks": [
+      {
+        "outcome": "Passed",
+        "title": "The mined transaction is the one quoted",
+        "detail": "0x2156…032e sent the quoted mint call to transistors 0x5441…3da0 with exactly the quoted 660000000000000 wei."
+      },
+      {
+        "outcome": "Passed",
+        "title": "TapeOut's contracts ran the reviewed code",
+        "detail": "At block 73691630, TapeOut's factory, both beacons and transistors 0x5441…3da0 run the code GateQuest reviewed."
+      },
+      {
+        "outcome": "Passed",
+        "title": "The transistors contract recorded the mint",
+        "detail": "Transistors 0x5441…3da0 emitted Minted and TransferSingle for 1 NAND transistor to 0x2156…032e, paid 660000000000000 wei."
+      },
+      {
+        "outcome": "Passed",
+        "title": "Your wallet holds the transistors minted",
+        "detail": "At block 73691630, 0x2156…032e holds 1 NAND transistor on this processor, 1 more than the block before."
+      }
+    ],
+    "receipt": {
+      "hash": "0x1dde01bf2b869a438d4537ec3074f02a07cbe3cc692ffe9c236be65d5d99719d",
+      "status": "0x1",
+      "blockNumber": "73691630",
+      "gasUsed": "137699",
+      "effectiveGasPrice": "1006909472",
+      "logs": [
+        {
+          "address": "0x544100305fe35cB8940AD8477402190231f23da0",
+          "topics": [
+            "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e"
+          ],
+          "data": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+        },
+        {
+          "address": "0x544100305fe35cB8940AD8477402190231f23da0",
+          "topics": [
+            "0x5a3358a3d27a5373c0df2604662088d37894d56b7cfd27f315770440f4e0d919",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e",
+            "0x0000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000025844398d4000"
+        }
+      ]
+    },
+    "nandHeldAfter": "1"
+  },
+  "publish": {
+    "compiledPanel": {
+      "Netlist bytes": "0x0240dd85697d…05000004 [0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004]",
+      "Digest (keccak256)": "0xbff83b30…2a0bd4 [0xbff83b30d5e30cb1cc00d92397e170ebc31d19254d20cf3811d67e0cf12a0bd4]"
+    },
+    "forkBannerShown": {
+      "entry": true,
+      "wizard": true,
+      "result": true
+    },
+    "runOnXLayerOffered": false,
+    "review": {
+      "Netlist bytes": "0x0240dd85…000004 [0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004]",
+      "Digest (keccak256)": "0xbff83b30…2a0bd4 [0xbff83b30d5e30cb1cc00d92397e170ebc31d19254d20cf3811d67e0cf12a0bd4]",
+      "Processor": "GateQuest 0x801D…7B08 [0x801D91fd7859344672eEfEeEb8730F22Aa817B08]",
+      "Circuit id": "#1 The id can be higher if someone else publishes first.",
+      "Signed by": "0x2156…032e in Rehearsal Wallet [0x21563178DabDeeD6Cbd281b6c4249f12BE73032e]",
+      "Publishing fee": "0.0013 OKB exactly, the processor's TAPEOUT_FEE",
+      "Gas": "about 0.000331 OKB an estimate: up to 328,618 gas at 1.01 gwei",
+      "In all": "about 0.00163 OKB"
+    },
+    "heading": "Published and verified",
+    "body": "Circuit #1 is on processor 0x801D…7B08 on the local fork of X Layer. It read back byte for byte, and all 8 rows the local fork of X Layer evaluated match your local preview.",
+    "result": {
+      "Circuit": "#1 on processor 0x801D…7B08",
+      "Transaction": "0xf3410d14…c3b5fb [0xf3410d14379b23af28748e5b27e74cbf45044b2bf53d8ebb6582322bb1c3b5fb]",
+      "Block": "73,691,631",
+      "Paid": "0.001569518964088979 OKB"
+    },
+    "checks": [
+      {
+        "outcome": "Passed",
+        "title": "The mined transaction is the one quoted",
+        "detail": "0x2156…032e sent the quoted tapeout call to processor 0x801D…7B08 with exactly TAPEOUT_FEE."
+      },
+      {
+        "outcome": "Passed",
+        "title": "TapeOut's contracts ran the reviewed code",
+        "detail": "At block 73691631, TapeOut's factory, both beacons and processor 0x801D…7B08 run the code GateQuest reviewed."
+      },
+      {
+        "outcome": "Passed",
+        "title": "The processor recorded the tape-out",
+        "detail": "Processor 0x801D…7B08 emitted TapedOut for circuit #1 (gateCount 4, nState 0) and minted it to 0x2156…032e."
+      },
+      {
+        "outcome": "Passed",
+        "title": "The netlist reads back byte for byte",
+        "detail": "netlist(1) at block 73691631 returned exactly the 74 bytes that were quoted."
+      },
+      {
+        "outcome": "Passed",
+        "title": "Pin and gate counts read back as quoted",
+        "detail": "circuitInfo(1) at block 73691631 is (nIn 3, nOut 1, nState 0, gateCount 4), as quoted."
+      },
+      {
+        "outcome": "Passed",
+        "title": "Every row the local fork of X Layer evaluated matches your preview",
+        "detail": "The local fork of X Layer evaluated all 8 rows at block 73691631, and every one matches the expected truth table."
+      }
+    ],
+    "receipt": {
+      "hash": "0xf3410d14379b23af28748e5b27e74cbf45044b2bf53d8ebb6582322bb1c3b5fb",
+      "status": "0x1",
+      "blockNumber": "73691631",
+      "gasUsed": "267899",
+      "effectiveGasPrice": "1006046921",
+      "logs": [
+        {
+          "address": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+          "topics": [
+            "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e",
+            "0x0000000000000000000000000000000000000000000000000000000000000001"
+          ],
+          "data": "0x"
+        },
+        {
+          "address": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+          "topics": [
+            "0xc11215e417669c143c8a07aeb778034c0a0a85ebdf305d64a629b19a7a9ce031",
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x00000000000000000000000021563178dabdeed6cbd281b6c4249f12be73032e"
+          ],
+          "data": "0x00000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    },
+    "tapedOut": {
+      "circuitId": "1",
+      "author": "0x21563178DabDeeD6Cbd281b6c4249f12BE73032e",
+      "gateCount": 4,
+      "nState": 0
+    },
+    "netlistReadBack": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004"
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4",
+    "xLayerRequests": [],
+    "otherRequests": []
+  },
+  "sentTransactions": [
+    "0xe48f05298bb368982a82a957b5f8bd4e240d8bb24586a5ecdbea84665d305a68",
+    "0x1dde01bf2b869a438d4537ec3074f02a07cbe3cc692ffe9c236be65d5d99719d",
+    "0xf3410d14379b23af28748e5b27e74cbf45044b2bf53d8ebb6582322bb1c3b5fb"
+  ],
+  "askedAgain": [],
+  "forkReverted": true,
+  "finishedAt": "2026-10-20T02:02:24.944Z"
+}

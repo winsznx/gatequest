@@ -1,21 +1,31 @@
-import type { MachineDefinition } from "@gatequest/content";
+import {
+  type MachineDefinition,
+  resolveCuratedCircuit,
+} from "@gatequest/content";
 import type {
   Circuit,
   CircuitNode,
   Command,
   Evaluation,
   Signal,
+  TruthTableRow,
 } from "@gatequest/logic";
 import { nodeLabel } from "@gatequest/logic";
 import {
   type Bit,
   bitsToIndex,
   type ChainEvaluation,
+  type CircuitRef,
+  EvaluationError,
   type Hex,
+  type Netlist,
+  NetlistError,
+  truthTable as netlistTruthTable,
 } from "@gatequest/tapeout";
 import { sameBits } from "./bits";
 import type {
   ChainRead,
+  ChainSource,
   ChainTarget,
   LocalSource,
   MachinePort,
@@ -42,10 +52,11 @@ export interface MachinePorts {
 export function machinePorts(machine: MachineDefinition): MachinePorts {
   return {
     inputs: machine.inputs.map(({ name, label }) => ({ name, label })),
-    outputs: machine.outputs.map(({ name, label, phrases }) => ({
+    outputs: machine.outputs.map(({ name, label, phrases, place }) => ({
       name,
       label,
       phrases: { ...phrases },
+      ...(place === undefined ? {} : { place }),
     })),
   };
 }
@@ -87,11 +98,15 @@ export function localSource(circuit: Circuit): LocalSource {
     : "LOCAL_DRAFT";
 }
 
-/** Gates and modules on the board: what the logic bay counts. Terminals are part of the machine. */
-export function partCount(circuit: Circuit): number {
-  return circuit.nodes.filter(
-    (node) => node.kind === "NAND" || node.kind === "MODULE",
-  ).length;
+/** NAND gates and modules on the board: what the logic bay shows. Terminals are part of the machine. */
+export function partCounts(circuit: Circuit): {
+  nandCount: number;
+  moduleCount: number;
+} {
+  return {
+    nandCount: circuit.nodes.filter((node) => node.kind === "NAND").length,
+    moduleCount: circuit.nodes.filter((node) => node.kind === "MODULE").length,
+  };
 }
 
 /** Switch positions sized to `count` inputs: missing switches read 0, extra ones are dropped. */
@@ -128,6 +143,101 @@ export function workshopState({
     },
     chain,
     driver: "local",
+  };
+}
+
+/**
+ * A published parent circuit the workshop's machine runs on instead of the draft: every switch
+ * change asks X Layer to evaluate it, and its answer moves the machine.
+ */
+export interface ChainRun {
+  ref: CircuitRef;
+  /** CHAIN_USER_PUBLISHED for the learner's own tape-out, a parent label for a prepublished one. */
+  source: ChainSource;
+  /**
+   * What the strip and the X Layer readout call it, where it follows an arrow or a heading: "your
+   * circuit #4 on GateQuest", "prepublished demo composition #2 on GateQuest".
+   */
+  label: string;
+  /** What a sentence calls it: "your circuit #4 on GateQuest", "the prepublished demo composition #2 on GateQuest". */
+  sentence: string;
+  /**
+   * The parent's outputs per packed input, worked out in this browser from module tables. The
+   * machine shows them, labelled local, until X Layer answers for the inputs on screen.
+   */
+  table: readonly (readonly Bit[])[];
+  /** What a comparison calls that local preview: "the circuit you published". */
+  subject: string;
+}
+
+/**
+ * A parent's outputs per packed input, worked out in this browser by GateQuest's TAP-02 evaluator
+ * from the curated modules' pinned netlists; null when it REFs a circuit outside the registry.
+ */
+export function previewTable(netlist: Netlist): Bit[][] | null {
+  try {
+    return netlistTruthTable(netlist, resolveCuratedCircuit);
+  } catch (error) {
+    // A REF this browser can't resolve leaves no local preview; X Layer's answers still drive
+    // the machine.
+    if (error instanceof EvaluationError || error instanceof NetlistError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * A draft's truth table as bits, row i for packed input i; null while any output floats, which
+ * no compiled circuit can do.
+ */
+export function settledTable(rows: readonly TruthTableRow[]): Bit[][] | null {
+  const table: Bit[][] = [];
+  for (const row of rows) {
+    const bits = row.outputs.filter((value): value is Bit => value !== null);
+    if (bits.length !== row.outputs.length) return null;
+    table.push(bits);
+  }
+  return table;
+}
+
+interface ChainRunStateInput {
+  ports: MachinePorts;
+  bits: readonly Bit[];
+  run: ChainRun;
+  /** The single-row eval for these inputs. */
+  read: ChainRead;
+}
+
+/** The machine driven by a published parent: X Layer moves it, the local table previews it. */
+export function chainRunState({
+  ports,
+  bits,
+  run,
+  read,
+}: ChainRunStateInput): MachineState {
+  const inputs = ports.inputs.map((port, i) => ({
+    ...port,
+    bit: bits[i] ?? 0,
+  }));
+  const row = run.table[bitsToIndex(inputs.map((input) => input.bit))];
+  return {
+    inputs,
+    outputs: ports.outputs.map((port) => ({
+      ...port,
+      phrases: { ...port.phrases },
+    })),
+    local: {
+      source: "LOCAL_REF_PREVIEW",
+      outputs: ports.outputs.map((_, i) => row?.[i] ?? null),
+      subject: run.subject,
+    },
+    chain: {
+      source: run.source,
+      target: { ...run.ref, label: run.label },
+      read,
+    },
+    driver: "chain",
   };
 }
 

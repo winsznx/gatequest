@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:e2e": "GATEQUEST_DIST_DIR=.next-e2e GATEQUEST_E2E_SEEDS=../../tests/e2e/data/gatequest-seeds.json next build",
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

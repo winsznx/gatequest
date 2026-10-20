@@ -11,7 +11,9 @@ import { toggleBit } from "./bits";
 import { actuation, narrate } from "./machine-state";
 import {
   boardKey,
+  type ChainRun,
   castCommand,
+  chainRunState,
   circuitPorts,
   compareRows,
   comparisonReceipt,
@@ -19,7 +21,7 @@ import {
   layoutKey,
   localSource,
   machinePorts,
-  partCount,
+  partCounts,
   referenceChain,
   referenceRead,
   replaceBoardCommand,
@@ -115,8 +117,69 @@ describe("workshopState", () => {
     const source = localSource(press.solution);
     // #then
     expect(source).toBe("LOCAL_REF_PREVIEW");
-    expect(partCount(press.solution)).toBe(2);
-    expect(partCount(press.starter)).toBe(0);
+  });
+
+  it("counts a board's NAND gates and modules apart, as the logic bay shows them", () => {
+    // #given
+    const press = mission("press");
+    // #when
+    const counts = [press.solution, press.starter].map(partCounts);
+    // #then
+    expect(counts).toEqual([
+      { nandCount: 0, moduleCount: 2 },
+      { nandCount: 0, moduleCount: 0 },
+    ]);
+  });
+});
+
+describe("chainRunState", () => {
+  const ports = machinePorts(MACHINES.press);
+  const RUN: ChainRun = {
+    ref: { cpu: CPU, id: 4n },
+    source: "CHAIN_USER_PUBLISHED",
+    label: "your circuit #4 on GateQuest",
+    sentence: "your circuit #4 on GateQuest",
+    table: [[0], [0], [0], [0], [0], [0], [0], [1]],
+    subject: "the circuit you published",
+  };
+
+  it("previews the published circuit from its local table until X Layer answers", () => {
+    // #given
+    const bits: Bit[] = [1, 1, 1];
+    // #when
+    const state = chainRunState({
+      ports,
+      bits,
+      run: RUN,
+      read: { status: "pending", inputs: bits, startedAt: 0 },
+    });
+    // #then
+    expect(actuation(state)).toEqual({
+      outputs: [1],
+      source: "LOCAL_REF_PREVIEW",
+      status: "preview",
+    });
+  });
+
+  it("moves the machine with X Layer's answer for the inputs on screen", () => {
+    // #given
+    const bits: Bit[] = [1, 1, 1];
+    // #when
+    const state = chainRunState({
+      ports,
+      bits,
+      run: RUN,
+      read: { status: "done", inputs: bits, evaluation: row(bits, [1]) },
+    });
+    // #then
+    expect(actuation(state)).toEqual({
+      outputs: [1],
+      source: "CHAIN_USER_PUBLISHED",
+      status: "live",
+    });
+    expect(narrate(state)).toBe(
+      "Guard closed=1 · Left button=1 · Right button=1 → your circuit #4 on GateQuest returned 1 at block 73,523,500 → press stamps",
+    );
   });
 });
 

@@ -100,4 +100,35 @@ export const MACHINES: Readonly<Record<MachineId, MachineDefinition>> =
       ],
     },
     "signal-board": signalBoard(2, 1),
+    // The signal board's two switches and two lamps, named for a half adder's ports.
+    "half-adder-board": {
+      id: "half-adder-board",
+      title: "Adder board",
+      inputs: [
+        { name: "a", label: "A" },
+        { name: "b", label: "B" },
+      ],
+      outputs: [
+        {
+          name: "sum",
+          label: "Sum",
+          phrases: {
+            on: "sum lamp on",
+            off: "sum lamp off",
+            floating: "sum lamp has no signal",
+          },
+          place: 1,
+        },
+        {
+          name: "carry",
+          label: "Carry",
+          phrases: {
+            on: "carry lamp on",
+            off: "carry lamp off",
+            floating: "carry lamp has no signal",
+          },
+          place: 2,
+        },
+      ],
+    },
   });

@@ -1,0 +1,46 @@
+{
+  "format": "gatequest-fork-ui-rehearsal/1",
+  "statement": "Fork data. Everything below happened on a local anvil fork of X Layer mainnet, driven through the GateQuest app in a Chromium browser with a test wallet that sent every transaction from an address anvil impersonated. No processor, circuit, mint or transaction recorded here exists on X Layer, and none of it was signed with a key.",
+  "startedAt": "2026-10-20T01:44:38.125Z",
+  "outcome": "failed",
+  "fork": {
+    "rpc": "http://127.0.0.1:8717",
+    "client": "anvil/v1.7.1",
+    "chainId": 196,
+    "forkUrl": "http://127.0.0.1:8718",
+    "forkBlockNumber": 73691628,
+    "hardFork": "Bpo1"
+  },
+  "wallet": {
+    "role": "fork-ui-wallet",
+    "address": "0x21563178DabDeeD6Cbd281b6c4249f12BE73032e",
+    "derivedFrom": "gatequest/rehearse-seed/fork-ui-wallet",
+    "atForkBlock": {
+      "balanceWei": "0",
+      "nonce": 0,
+      "code": "0x"
+    },
+    "fundedOnForkWei": "1000000000000000000",
+    "impersonatedOnFork": true,
+    "how": "A Playwright-injected EIP-6963 wallet (tests/e2e/fake-wallet.ts) handed every eth_sendTransaction to anvil from this impersonated address. It holds no key and signed nothing."
+  },
+  "builds": [
+    {
+      "phase": "setup",
+      "NEXT_PUBLIC_PUBLISH_RPC_URL": "http://127.0.0.1:8717",
+      "NEXT_PUBLIC_PUBLISH_ALLOW_LOCAL_FORK": "1",
+      "distDir": ".next-fork",
+      "buildMs": "11375"
+    }
+  ],
+  "error": "\u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('region', { name: 'Create the processor' }).getByRole('button', { name: 'Create processor' })\nExpected: visible\nTimeout: 240000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('region', { name: 'Create the processor' }).getByRole('button', { name: 'Create processor' }) with timeout 240000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('region', { name: 'Create the processor' }).getByRole('button', { name: 'Create processor' })\u001b[22m\n",
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4",
+    "xLayerRequests": [],
+    "otherRequests": []
+  },
+  "sentTransactions": [],
+  "forkReverted": true,
+  "finishedAt": "2026-10-20T01:48:54.478Z"
+}

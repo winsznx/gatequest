@@ -198,6 +198,36 @@ function outputByte(outputs: readonly Signal[]): string {
   return displayHex(packBits(outputs.filter((value) => value !== null)));
 }
 
+/**
+ * The sum in decimal on a machine that adds its inputs, "1 + 1 = 2", from each output's place
+ * value; null on any other machine. A floating output leaves the total unknown.
+ */
+function sumWords(
+  inputs: readonly Bit[],
+  outputs: readonly Signal[],
+  places: readonly (number | undefined)[],
+): string | null {
+  if (places.length === 0 || places.some((place) => place === undefined)) {
+    return null;
+  }
+  const total = outputs.some((value) => value === null)
+    ? "?"
+    : String(
+        outputs.reduce<number>(
+          (sum, value, i) => sum + (value ?? 0) * (places[i] ?? 0),
+          0,
+        ),
+      );
+  return `${inputs.join(" + ")} = ${total}`;
+}
+
+/** A lamp's name with its place value, "Sum, 1s", where the machine adds. */
+function lampLabel(port: { label: string; place?: number }): string {
+  return port.place === undefined
+    ? port.label
+    : `${port.label}, ${port.place}s`;
+}
+
 function ToggleSwitch({ x, on }: { x: number; on: boolean }): ReactElement {
   const leverTop = on ? PIVOT_Y - LEVER : PIVOT_Y;
   const tipY = on ? PIVOT_Y - LEVER : PIVOT_Y + LEVER;
@@ -508,6 +538,11 @@ export function SignalBoardScene({
   const inputByte =
     state.inputs.length === 0 ? "none" : displayHex(packedInputs(state));
   const outByte = outputByte(act.outputs);
+  const sum = sumWords(
+    bits,
+    act.outputs,
+    state.outputs.map((port) => port.place),
+  );
   const lampXs = [
     ...outputRow.slots.map((slot) => slot.x),
     ...(outputRow.overflow ? [outputRow.overflow.x] : []),
@@ -541,7 +576,7 @@ export function SignalBoardScene({
               <li key={`${slot.index}:${port.name}`}>
                 <RailSlot x={slot.x}>
                   <LampTag
-                    label={port.label}
+                    label={lampLabel(port)}
                     signal={act.outputs[slot.index] ?? null}
                     act={act}
                     maxWidth={lampWidth}
@@ -560,6 +595,16 @@ export function SignalBoardScene({
             <DisplayValue x={DISPLAYS.input} value={inputByte} />
             <Silkscreen x={DISPLAYS.output}>Output byte</Silkscreen>
             <DisplayValue x={DISPLAYS.output} value={outByte} />
+            {sum === null ? null : (
+              <Placed x={DISPLAYS.output} y={DISPLAYS.y + 44}>
+                <span
+                  aria-hidden="true"
+                  className="block whitespace-nowrap text-[clamp(10px,1.9cqw,16px)] leading-none font-medium text-ink tabular-nums"
+                >
+                  {sum}
+                </span>
+              </Placed>
+            )}
             {inputRow.overflow ? (
               <OverflowPlate
                 x={inputRow.overflow.x}
@@ -735,7 +780,7 @@ export function SignalBoardScene({
             {state.outputs.map((port, index) => (
               <li key={`${index}:${port.name}`}>
                 <LampTag
-                  label={port.label}
+                  label={lampLabel(port)}
                   signal={act.outputs[index] ?? null}
                   act={act}
                 />

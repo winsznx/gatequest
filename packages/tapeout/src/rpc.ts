@@ -1,10 +1,12 @@
 import { revertError, TapeoutChainError } from "./errors";
-import type { Hex } from "./types";
+import type { Hex, RpcAttempt, RpcAttemptOutcome } from "./types";
 
 export interface RpcCallOptions {
   signal?: AbortSignal;
   /** Timeout of each attempt, in milliseconds. */
   timeoutMs: number;
+  /** Told about every attempt that was sent, once it ends. A request cancelled before it was sent is not one. */
+  onAttempt?: (attempt: RpcAttempt) => void;
 }
 
 /** Attempts per endpoint for a request the endpoint turns away as overloaded. */
@@ -25,7 +27,11 @@ let nextRequestId = 1;
 
 type Attempt =
   | { ok: true; result: unknown }
-  | { ok: false; error: TapeoutChainError; overloaded: boolean };
+  | {
+      ok: false;
+      error: TapeoutChainError;
+      outcome: Exclude<RpcAttemptOutcome, "answered">;
+    };
 
 /**
  * Sends one JSON-RPC request to one endpoint. Each attempt has its own timeout and the caller's
@@ -43,7 +49,9 @@ export async function rpcRequest(
   for (let attempt = 1; ; attempt += 1) {
     const outcome = await attemptRequest(url, method, params, options);
     if (outcome.ok) return outcome.result;
-    if (!outcome.overloaded || attempt >= MAX_ATTEMPTS) throw outcome.error;
+    if (outcome.outcome !== "overloaded" || attempt >= MAX_ATTEMPTS) {
+      throw outcome.error;
+    }
     await pause(RETRY_DELAY_MS * 2 ** (attempt - 1), method, options.signal);
   }
 }
@@ -56,13 +64,14 @@ export function isEndpointFailure(error: unknown): boolean {
   );
 }
 
+/** One attempt, timed and reported to options.onAttempt once it ends. */
 async function attemptRequest(
   url: string,
   method: string,
   params: readonly unknown[],
   options: RpcCallOptions,
 ): Promise<Attempt> {
-  const { signal, timeoutMs } = options;
+  const { signal } = options;
   if (signal?.aborted) {
     return failed(
       new TapeoutChainError(
@@ -70,27 +79,54 @@ async function attemptRequest(
         `${method} was cancelled before it was sent`,
         { cause: signal.reason },
       ),
+      "aborted",
     );
   }
+  const started = performance.now();
+  const attempt = await sendRequest(url, method, params, options);
+  options.onAttempt?.({
+    url,
+    outcome: attempt.ok ? "answered" : attempt.outcome,
+    ms: performance.now() - started,
+  });
+  return attempt;
+}
+
+async function sendRequest(
+  url: string,
+  method: string,
+  params: readonly unknown[],
+  { signal, timeoutMs }: RpcCallOptions,
+): Promise<Attempt> {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const transportError = (cause: unknown): TapeoutChainError => {
-    if (signal?.aborted)
-      return new TapeoutChainError("ABORTED", `${method} was cancelled`, {
-        cause,
-      });
-    if (timeout.aborted) {
-      return new TapeoutChainError(
-        "RPC_TIMEOUT",
-        `${method} got no answer from ${url} within ${timeoutMs} ms`,
-        {
+  const transportFailure = (cause: unknown): Attempt => {
+    if (signal?.aborted) {
+      return failed(
+        new TapeoutChainError("ABORTED", `${method} was cancelled`, {
           cause,
-        },
+        }),
+        "aborted",
       );
     }
-    return new TapeoutChainError(
-      "RPC_UNAVAILABLE",
-      `${method} could not reach ${url}: ${describe(cause)}`,
-      { cause },
+    if (timeout.aborted) {
+      return failed(
+        new TapeoutChainError(
+          "RPC_TIMEOUT",
+          `${method} got no answer from ${url} within ${timeoutMs} ms`,
+          {
+            cause,
+          },
+        ),
+        "timeout",
+      );
+    }
+    return failed(
+      new TapeoutChainError(
+        "RPC_UNAVAILABLE",
+        `${method} could not reach ${url}: ${describe(cause)}`,
+        { cause },
+      ),
+      "unavailable",
     );
   };
 
@@ -110,19 +146,18 @@ async function attemptRequest(
     });
     body = await response.text();
   } catch (cause) {
-    return failed(transportError(cause));
+    return transportFailure(cause);
   }
 
   if (!response.ok) {
     const overloaded = OVERLOADED_STATUSES.has(response.status);
-    const code =
-      overloaded || response.status >= 500 ? "RPC_UNAVAILABLE" : "RPC_ERROR";
+    const unavailable = overloaded || response.status >= 500;
     return failed(
       new TapeoutChainError(
-        code,
+        unavailable ? "RPC_UNAVAILABLE" : "RPC_ERROR",
         `${method} got HTTP ${response.status} from ${url}: ${snippet(body)}`,
       ),
-      overloaded,
+      overloaded ? "overloaded" : unavailable ? "unavailable" : "error",
     );
   }
   let payload: unknown;
@@ -137,6 +172,7 @@ async function attemptRequest(
           cause,
         },
       ),
+      "error",
     );
   }
   return readResult(method, url, payload);
@@ -150,6 +186,7 @@ function readResult(method: string, url: string, payload: unknown): Attempt {
         "RPC_ERROR",
         `${method} got a response that is not a JSON-RPC object`,
       ),
+      "error",
     );
   }
   const { error } = payload;
@@ -166,12 +203,12 @@ function readResult(method: string, url: string, payload: unknown): Attempt {
           `${method} was rate-limited by ${url}: ${message}`,
           { cause: error },
         ),
-        true,
+        "overloaded",
       );
     }
     const data = isHexData(details.data) ? details.data : undefined;
     if ((data !== undefined && data !== "0x") || /revert/i.test(message)) {
-      return failed(revertError(method, { data, message }, error));
+      return failed(revertError(method, { data, message }, error), "reverted");
     }
     return failed(
       new TapeoutChainError(
@@ -181,6 +218,7 @@ function readResult(method: string, url: string, payload: unknown): Attempt {
           cause: error,
         },
       ),
+      "error",
     );
   }
   if (!("result" in payload)) {
@@ -189,13 +227,17 @@ function readResult(method: string, url: string, payload: unknown): Attempt {
         "RPC_ERROR",
         `${method} got a response with neither result nor error`,
       ),
+      "error",
     );
   }
   return { ok: true, result: payload.result };
 }
 
-function failed(error: TapeoutChainError, overloaded = false): Attempt {
-  return { ok: false, error, overloaded };
+function failed(
+  error: TapeoutChainError,
+  outcome: Exclude<RpcAttemptOutcome, "answered">,
+): Attempt {
+  return { ok: false, error, outcome };
 }
 
 /** Waits `ms`, or rejects with ABORTED as soon as the caller's signal fires. */

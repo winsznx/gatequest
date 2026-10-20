@@ -1,4 +1,10 @@
-import { CURATED_MODULES, CURATED_REGISTRY } from "@gatequest/content";
+import {
+  CURATED_MODULES,
+  CURATED_REGISTRY,
+  GATEQUEST_PROCESSOR_NAME,
+  MISSIONS,
+  SEEDED_COMPOSITIONS,
+} from "@gatequest/content";
 import type { Address } from "@gatequest/tapeout";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,6 +12,7 @@ import { type ReactElement, Suspense } from "react";
 import {
   CircuitPage,
   type CuratedSummary,
+  type SeededSummary,
 } from "@/components/modules/circuit-page";
 import {
   circuitKey,
@@ -46,10 +53,47 @@ const CURATED_INDEX: Readonly<Record<string, CuratedSummary>> =
         key: module.key,
         label: module.label,
         cpuName: module.cpuName,
-        author: module.author?.address ?? null,
       },
     ]),
   );
+
+/**
+ * Who taped each pinned circuit out, from its TapedOut log: the curated registry's authors and
+ * the parents GateQuest prepublished. The page reads no logs, so only these can earn a parent the
+ * cross-author label.
+ */
+const PINNED_AUTHORS: Readonly<Record<string, Address>> = Object.fromEntries([
+  ...CURATED_MODULES.flatMap((module): [string, Address][] =>
+    module.author === null
+      ? []
+      : [[circuitKey(module.cpu, module.circuitId), module.author.address]],
+  ),
+  ...SEEDED_COMPOSITIONS.map((parent): [string, Address] => [
+    circuitKey(parent.cpu, parent.circuitId),
+    parent.author,
+  ]),
+]);
+
+/** The prepublished demo compositions by circuitKey, with the mission each one is for. */
+const SEEDED_BY_KEY: ReadonlyMap<string, SeededSummary> = new Map(
+  SEEDED_COMPOSITIONS.flatMap((parent): [string, SeededSummary][] => {
+    const mission = MISSIONS.find(
+      (candidate) => candidate.seeded?.compositionKey === parent.key,
+    );
+    return mission === undefined
+      ? []
+      : [
+          [
+            circuitKey(parent.cpu, parent.circuitId),
+            {
+              missionId: mission.id,
+              missionTitle: mission.title,
+              processorName: GATEQUEST_PROCESSOR_NAME,
+            },
+          ],
+        ];
+  }),
+);
 
 export async function generateMetadata({
   params,
@@ -59,11 +103,15 @@ export async function generateMetadata({
   const { cpu, id } = await params;
   const target = parseTarget(cpu, id);
   if (!target.ok) return { title: "Circuit link not recognized" };
-  const curated = CURATED_BY_KEY.get(circuitKey(target.cpu, target.id));
+  const key = circuitKey(target.cpu, target.id);
+  const curated = CURATED_BY_KEY.get(key);
+  const seeded = SEEDED_BY_KEY.get(key);
   return {
     title: curated
       ? curatedModuleLabel(curated)
-      : `Circuit #${target.id} on ${truncateMiddle(target.cpu)}`,
+      : seeded
+        ? `Prepublished demo composition #${target.id} on ${seeded.processorName}`
+        : `Circuit #${target.id} on ${truncateMiddle(target.cpu)}`,
     description:
       "A TapeOut circuit read live from X Layer: its netlist, its checks and its truth table.",
   };
@@ -110,7 +158,10 @@ async function CircuitFromParams({
       cpu={target.cpu}
       id={target.id.toString()}
       curated={CURATED_BY_KEY.get(key) ?? null}
+      seeded={SEEDED_BY_KEY.get(key) ?? null}
+      author={PINNED_AUTHORS[key] ?? null}
       curatedIndex={CURATED_INDEX}
+      pinnedAuthors={PINNED_AUTHORS}
       evidence={CURATED_REGISTRY.evidence}
     />
   );

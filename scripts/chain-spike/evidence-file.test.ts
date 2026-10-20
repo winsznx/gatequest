@@ -23,6 +23,18 @@ describe("rehearsalEvidencePath", () => {
     );
   });
 
+  it("names the rehearsal the file belongs to", () => {
+    // #given / #when
+    const path = rehearsalEvidencePath(
+      "2026-10-20T03:14:15.926Z",
+      "fork-ui-rehearsal",
+    );
+    // #then
+    expect(path).toBe(
+      "evidence/chain/fork-ui-rehearsal-2026-10-20T03-14-15Z.json",
+    );
+  });
+
   it("refuses a start time that is not an ISO timestamp", () => {
     // #given / #when / #then
     expect(() => rehearsalEvidencePath("Oct 19 2026")).toThrow(RangeError);

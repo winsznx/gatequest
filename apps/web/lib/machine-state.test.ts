@@ -300,6 +300,79 @@ describe("narrate", () => {
   });
 });
 
+describe("narrate, for a machine with two outputs", () => {
+  /** The half adder's board: Sum is output 0, Carry output 1. */
+  function adder(
+    local: (0 | 1 | null)[],
+    chain: MachineState["chain"],
+    driver: MachineState["driver"] = "local",
+  ): MachineState {
+    return {
+      inputs: [
+        { name: "a", label: "A", bit: 1 },
+        { name: "b", label: "B", bit: 1 },
+      ],
+      outputs: [
+        {
+          name: "sum",
+          label: "Sum",
+          phrases: {
+            on: "sum lamp on",
+            off: "sum lamp off",
+            floating: "sum lamp has no signal",
+          },
+        },
+        {
+          name: "carry",
+          label: "Carry",
+          phrases: {
+            on: "carry lamp on",
+            off: "carry lamp off",
+            floating: "carry lamp has no signal",
+          },
+        },
+      ],
+      local: { source: "LOCAL_REF_PREVIEW", outputs: local },
+      chain,
+      driver,
+    };
+  }
+
+  it("names each output instead of running the bits together", () => {
+    // #given 1 + 1 on the draft
+    const state = adder([0, 1], null);
+    // #when
+    const sentence = narrate(state);
+    // #then
+    expect(sentence).toBe(
+      "A=1 · B=1 → Sum=0 · Carry=1 → sum lamp off, carry lamp on (local preview from module tables)",
+    );
+  });
+
+  it("names each output X Layer returned when a parent drives the machine", () => {
+    // #given
+    const chain: MachineState["chain"] = {
+      source: "CHAIN_PARENT_REF_VERIFIED",
+      target: {
+        cpu: CPU,
+        id: 2n,
+        label: "prepublished demo composition #2 on GateQuest",
+      },
+      read: {
+        status: "done",
+        inputs: [1, 1],
+        evaluation: evaluation([1, 1], [0, 1]),
+      },
+    };
+    // #when
+    const sentence = narrate(adder([0, 1], chain, "chain"));
+    // #then
+    expect(sentence).toBe(
+      "A=1 · B=1 → prepublished demo composition #2 on GateQuest returned Sum=0 · Carry=1 at block 73,513,287 → sum lamp off, carry lamp on",
+    );
+  });
+});
+
 describe("liveNarration", () => {
   const pending: MachineState["chain"] = {
     source: "CHAIN_REFERENCE",
