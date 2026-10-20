@@ -1,7 +1,13 @@
 import type { Address, Hex } from "./types";
 
-/** OKX's X Layer explorer. Every explorer link in the app is built here, so the pattern changes in one place. */
-const EXPLORER_BASE = "https://www.okx.com/web3/explorer/xlayer";
+/**
+ * OKLink's X Layer explorer. Every explorer link in the app is built here, so the pattern changes in
+ * one place. On 2026-10-19 `curl -sIL` answered 200 with no redirect for /address, /tx and /block
+ * under this base (factory 0x1f09…0761, tx 0x4074…9210, block 71026051), and each page's <title>
+ * named that address, hash or block. oklink.com/xlayer/… and okx.com/web3/explorer/xlayer/… only
+ * reach their pages through 301s.
+ */
+const EXPLORER_BASE = "https://www.oklink.com/x-layer/evm";
 
 /**
  * X Layer mainnet and the TapeOut deployment on it. Addresses were read live on 2026-10-18
@@ -26,7 +32,7 @@ export const X_LAYER = {
     "https://196.rpc.thirdweb.com",
   ],
   explorer: {
-    name: "OKX Explorer",
+    name: "OKLink",
     addressUrl: (address: Address): string =>
       `${EXPLORER_BASE}/address/${address}`,
     txUrl: (hash: Hex): string => `${EXPLORER_BASE}/tx/${hash}`,

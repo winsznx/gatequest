@@ -25,11 +25,36 @@ export {
 export type { EvaluationErrorCode } from "./evaluation-error";
 export { EvaluationError } from "./evaluation-error";
 export { bitsToIndex, indexToBits, packBits, unpackBits } from "./packing";
+export type { ImplementationPins } from "./pins";
+export { PINNED_IMPLEMENTATIONS, PINNED_PROCESSOR_CODE_HASH } from "./pins";
+export type {
+  ConfirmCheck,
+  ConfirmCheckId,
+  ConfirmTapeoutOptions,
+  FailedTapeout,
+  ImplementationCheck,
+  PendingTapeout,
+  PublishedTapeout,
+  QuoteChild,
+  QuoteTapeoutOptions,
+  TapeoutConfirmation,
+  TapeoutQuote,
+  TapeoutTransaction,
+  TransistorCounts,
+} from "./publish";
+export {
+  confirmTapeout,
+  DEFAULT_CONFIRM_TIMEOUT_MS,
+  QUOTE_MAX_AGE_MS,
+  quoteTapeout,
+  tapeoutTransaction,
+} from "./publish";
 export type {
   Address,
   BeatResult,
   Bit,
   ChainEvaluation,
+  ChainNetwork,
   CircuitInfo,
   CircuitRef,
   CircuitResolver,

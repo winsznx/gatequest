@@ -1,0 +1,3361 @@
+{
+  "format": "gatequest-fork-rehearsal/1",
+  "network": "anvil fork of X Layer mainnet, NOT mainnet",
+  "subject": "GateQuest's two seed compositions, compiled from their Circuit graphs and published with the publish core of @gatequest/tapeout on CPU #0 and on a GateQuest processor created on the fork",
+  "statement": "Every transaction in this file ran on a local anvil fork of X Layer mainnet (chain 196), never on mainnet. They were sent from synthetic addresses that nobody holds a key for, which anvil impersonated, and the fork was reverted to its starting snapshot afterwards. Transaction hashes, circuit ids and the GateQuest processor exist only on that fork. Costs at the live gas price are what the same gas would cost on mainnet; nothing was paid there.",
+  "script": "scripts/chain-spike/rehearse-seed.ts",
+  "command": "FORK_RPC=http://127.0.0.1:8697 UPSTREAM_RPC=https://rpc.xlayer.tech pnpm exec vitest run --config scripts/chain-spike/vitest.rehearse.config.ts",
+  "startedAt": "2026-10-19T22:19:13.016Z",
+  "completedAt": "2026-10-19T22:20:33.387Z",
+  "outcome": "ok",
+  "problems": [],
+  "fork": {
+    "rpc": "http://127.0.0.1:8697",
+    "client": "anvil/v1.7.1",
+    "chainId": 196,
+    "hardFork": "Bpo1",
+    "forkUrl": "http://127.0.0.1:8698",
+    "forkBlockNumber": "73679311",
+    "forkBlockHash": "0x30cb520af07afe8d4fd0b8fd193570bb29c564bad5d7545ce968386224a2bf12",
+    "upstreamRpc": "https://rpc.xlayer.tech",
+    "upstreamBlockHash": "0x30cb520af07afe8d4fd0b8fd193570bb29c564bad5d7545ce968386224a2bf12",
+    "gasPriceAtStartWei": "1017590740"
+  },
+  "liveMainnet": {
+    "rpc": "https://rpc.xlayer.tech",
+    "readOnly": "X Layer mainnet received only the read-only requests listed here, plus eth_gasPrice through `cast gas-price`. anvil read mainnet state through scripts/chain-spike/rpc-retry-proxy.mjs, which forwards read methods only. Nothing was signed or broadcast to mainnet.",
+    "gasPrice": {
+      "wei": "20000001",
+      "gwei": "0.020000001",
+      "command": "cast gas-price --rpc-url https://rpc.xlayer.tech",
+      "readAt": "2026-10-19T22:19:20.389Z",
+      "headBlock": "73679326"
+    },
+    "fees": {
+      "block": "73679390",
+      "tapeoutFeeCpu0Wei": "1300000000000000",
+      "deployFeeWei": "6600000000000000"
+    },
+    "l1DataFee": {
+      "baseFeeScalar": 0,
+      "blobBaseFeeScalar": 0
+    },
+    "operatorFees": [
+      {
+        "gasUsed": "250799",
+        "feeWei": "0"
+      },
+      {
+        "gasUsed": "237699",
+        "feeWei": "0"
+      },
+      {
+        "gasUsed": "267899",
+        "feeWei": "0"
+      },
+      {
+        "gasUsed": "240199",
+        "feeWei": "0"
+      },
+      {
+        "gasUsed": "762934",
+        "feeWei": "0"
+      }
+    ],
+    "requests": [
+      {
+        "method": "eth_chainId",
+        "params": [],
+        "at": "2026-10-19T22:19:17.765Z",
+        "result": "0xc4"
+      },
+      {
+        "method": "eth_getBlockByNumber",
+        "params": [
+          "0x46441cf",
+          false
+        ],
+        "at": "2026-10-19T22:19:19.086Z",
+        "result": {
+          "baseFeePerGas": "0x1312d00",
+          "blobGasUsed": "0xecb80",
+          "difficulty": "0x0",
+          "excessBlobGas": "0x0",
+          "extraData": "0x0100000032000000010000000001312d00",
+          "gasLimit": "0xc845880",
+          "gasUsed": "0x3a26fa",
+          "hash": "0x30cb520af07afe8d4fd0b8fd193570bb29c564bad5d7545ce968386224a2bf12",
+          "logsBloom": "0x0020200020060000407080208800100000000200500000000000008000000020180800001000030000000001040002020000500207202002200002122020040040000810008000080000245804080228004200000100001082400500810008090100002002180001080000080004080080402000c940020600000018700802100100100802010000410010094000000041000001400060084000004010000000020020000000020040484000000000001004000a00a0000001000201200840040000110300000048020140800480000000002000100000100000000000002022021000800001c048096080021000000002000008001000408000802202080000",
+          "miner": "0x4200000000000000000000000000000000000011",
+          "mixHash": "0x56ec4ed3cc8791c041d31e4c4a0f682d19dacb9d33d18a7840ffea558c969ced",
+          "nonce": "0x0000000000000000",
+          "number": "0x46441cf",
+          "parentBeaconBlockRoot": "0x611d2b19d0cf6c7820fc315c9f67f3619a27a3a56daa5f501d9dfe1a0be294a0",
+          "parentHash": "0x4aa43dcc5221247b75f88b382840aaf67a5c4cb499c164cb7b35d188dcfbe733",
+          "receiptsRoot": "0x7cf4480cba8ccd38e393571e7d2d186736702ce4588bc522c352c021002dd4af",
+          "requestsHash": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "size": "0x2044",
+          "stateRoot": "0xdbc14e753867acdf00a8012496cf4b6704893bc6024df780e2705dcf3615f1f0",
+          "timestamp": "0x6ad6975b",
+          "transactions": [
+            "0x8826de0459110df7461cc91feb4a1c20e5c72bdc00904dfe5bc07a1d6183f37d",
+            "0xee71db04238de7057b981669f57b472a37d28d9c9194981c5a72e5d8b972a645",
+            "0x32825d4db7831f3543a94e4bfa0683134e663ec64dea5030055fdcc284f73baf",
+            "0x7e56ea514432359d0d31f889cc2e89ac849642312eb050f77111672957a88994",
+            "0xe7c7029c892ce0e52e8d5bbe940c73f08c27dbeecf4b76d937338848e15dbf0a",
+            "0xd63938db215e9683fe34de305fb42c6e495bfecdc1d698ba3008a8bea64a1ae3",
+            "0x14203cc1dcd5abb66dc584c0c55773316931d5cf4f82a4afcedffd983cafc74e",
+            "0x3a611aaea6670814167c2a94824195a504a520fb2f91cd9e50d68301a2e06665",
+            "0x4c8fb41171a0e26c7151e2e5c4a9797faa69cb16c24b793261a12c03f2a040c7",
+            "0xbb3c20bfc2896ff53c13cc177a518b805ad91bc13d09e15b11639e6ddc73939a",
+            "0xaaddfdfd051f02f318805120adcd99195f92b6c3e5bb8ac4767b28709cbad251",
+            "0x3437d83ce9ea6976fd8dabe434ab7efcce95f3040420809aa3fa92d137deb895"
+          ],
+          "transactionsRoot": "0x4b0a4d8750503cfe776360b6a5d379000e5defbd27f297c583f07b05a879297c",
+          "uncles": [],
+          "withdrawals": [],
+          "withdrawalsRoot": "0x8ed4baae3a927be3dea54996b4d5899f8c01e7594bf50b17dc1e741388ce3d12"
+        }
+      },
+      {
+        "method": "eth_gasPrice",
+        "params": [],
+        "at": "2026-10-19T22:19:20.389Z",
+        "result": "cast gas-price --rpc-url https://rpc.xlayer.tech printed 20000001"
+      },
+      {
+        "method": "eth_blockNumber",
+        "params": [],
+        "at": "2026-10-19T22:19:22.719Z",
+        "result": "0x46441de"
+      },
+      {
+        "method": "eth_blockNumber",
+        "params": [],
+        "at": "2026-10-19T22:20:25.244Z",
+        "result": "0x464421e"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0xeb2a5d2c",
+            "to": "0x1f09DAeFA827f02CBb40967cc91b259763760761"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:26.476Z",
+        "result": "0x000000000000000000000000000000000000000000000000001772aa3f848000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0xc5985918",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:26.476Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x68d5dca6",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:26.476Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0xadfb2b69",
+            "to": "0x839bdD6fa7A66416A609A735e11DE5411B98574e"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:26.475Z",
+        "result": "0x00000000000000000000000000000000000000000000000000049e57d6354000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x275aedd2000000000000000000000000000000000000000000000000000000000003d3af",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:29.403Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x275aedd2000000000000000000000000000000000000000000000000000000000003a083",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:30.441Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x275aedd2000000000000000000000000000000000000000000000000000000000004167b",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:31.029Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x275aedd2000000000000000000000000000000000000000000000000000000000003aa47",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:31.565Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x275aedd200000000000000000000000000000000000000000000000000000000000ba436",
+            "to": "0x420000000000000000000000000000000000000F"
+          },
+          "0x464421e"
+        ],
+        "at": "2026-10-19T22:20:32.145Z",
+        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ]
+  },
+  "accounts": [
+    {
+      "role": "author",
+      "address": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+      "derivedFrom": "gatequest/rehearse-seed/author",
+      "atForkBlock": {
+        "balanceWei": "0",
+        "nonce": 0,
+        "code": "0x"
+      },
+      "fundedOnForkWei": "1000000000000000000"
+    },
+    {
+      "role": "operator",
+      "address": "0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1",
+      "derivedFrom": "gatequest/rehearse-seed/operator",
+      "atForkBlock": {
+        "balanceWei": "0",
+        "nonce": 0,
+        "code": "0x"
+      },
+      "fundedOnForkWei": "1000000000000000000"
+    }
+  ],
+  "compositions": [
+    {
+      "key": "press-interlock",
+      "title": "Press interlock: a three-input AND made of two REFs to one published AND",
+      "graph": "the press mission's solution, MISSIONS in @gatequest/content",
+      "circuit": {
+        "schemaVersion": 1,
+        "id": "press-solution",
+        "name": "Stamping press solution",
+        "nodes": [
+          {
+            "id": "in-0",
+            "kind": "INPUT",
+            "name": "guard",
+            "label": "Guard closed",
+            "index": 0,
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "id": "in-1",
+            "kind": "INPUT",
+            "name": "left",
+            "label": "Left button",
+            "index": 1,
+            "position": {
+              "x": 0,
+              "y": 96
+            }
+          },
+          {
+            "id": "in-2",
+            "kind": "INPUT",
+            "name": "right",
+            "label": "Right button",
+            "index": 2,
+            "position": {
+              "x": 0,
+              "y": 192
+            }
+          },
+          {
+            "id": "out-0",
+            "kind": "OUTPUT",
+            "name": "fire",
+            "label": "Press",
+            "index": 0,
+            "position": {
+              "x": 624,
+              "y": 96
+            }
+          },
+          {
+            "id": "module-1",
+            "kind": "MODULE",
+            "module": {
+              "chainId": 196,
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "circuitId": "1",
+              "nIn": 2,
+              "nOut": 1,
+              "label": "AND",
+              "inputNames": [
+                "A",
+                "B"
+              ],
+              "outputNames": [
+                "Y"
+              ],
+              "truthTable": [
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  1
+                ]
+              ]
+            },
+            "position": {
+              "x": 240,
+              "y": 24
+            }
+          },
+          {
+            "id": "module-2",
+            "kind": "MODULE",
+            "module": {
+              "chainId": 196,
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "circuitId": "1",
+              "nIn": 2,
+              "nOut": 1,
+              "label": "AND",
+              "inputNames": [
+                "A",
+                "B"
+              ],
+              "outputNames": [
+                "Y"
+              ],
+              "truthTable": [
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  1
+                ]
+              ]
+            },
+            "position": {
+              "x": 432,
+              "y": 84
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "wire-1",
+            "from": {
+              "node": "in-0",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-1",
+              "pin": "i0"
+            }
+          },
+          {
+            "id": "wire-2",
+            "from": {
+              "node": "in-1",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-1",
+              "pin": "i1"
+            }
+          },
+          {
+            "id": "wire-3",
+            "from": {
+              "node": "module-1",
+              "pin": "o0"
+            },
+            "to": {
+              "node": "module-2",
+              "pin": "i0"
+            }
+          },
+          {
+            "id": "wire-4",
+            "from": {
+              "node": "in-2",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-2",
+              "pin": "i1"
+            }
+          },
+          {
+            "id": "wire-5",
+            "from": {
+              "node": "module-2",
+              "pin": "o0"
+            },
+            "to": {
+              "node": "out-0",
+              "pin": "in"
+            }
+          }
+        ]
+      },
+      "modules": [
+        {
+          "key": "and-gatesmith-1",
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "cpuIndex": 237,
+          "cpuName": "GateSmith",
+          "circuitId": "1",
+          "author": {
+            "address": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b",
+            "tapeoutBlock": 71498698,
+            "tapeoutTx": "0x4317e6503fb7dbedf467872f28bb53f587d4b2b9373c6873d340d169e527915a"
+          },
+          "gateCount": 2,
+          "truthTable": [
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "netlist": "0x0000000200000300000001000004",
+          "pinnedAtBlock": 73523454
+        }
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "compiled": {
+        "ok": true,
+        "netlist": {
+          "nIn": 3,
+          "nOut": 1,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                5,
+                4
+              ]
+            }
+          ]
+        },
+        "bytes": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+        "digest": "0xbff83b30d5e30cb1cc00d92397e170ebc31d19254d20cf3811d67e0cf12a0bd4",
+        "signalOf": {
+          "in-0:out": 2,
+          "in-1:out": 3,
+          "in-2:out": 4,
+          "module-1:i0": 2,
+          "module-1:i1": 3,
+          "module-1:o0": 5,
+          "module-2:i0": 5,
+          "module-2:i1": 4,
+          "module-2:o0": 6,
+          "out-0:in": 6
+        },
+        "nandCount": 0,
+        "refCount": 2,
+        "bufferedOutputs": 0
+      },
+      "verifyCompiled": {
+        "equivalent": true,
+        "mismatchedRows": [],
+        "unresolved": []
+      },
+      "semanticTable": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "netlistTable": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "localInfo": {
+        "nIn": 3,
+        "nOut": 1,
+        "nState": 0,
+        "gateCount": 4
+      }
+    },
+    {
+      "key": "two-author-half-adder",
+      "title": "Two-author half adder: TapeOut's XOR gives the sum, GateSmith's AND the carry",
+      "graph": "built in this script from toModuleBinding(xor-tapeout-1) and toModuleBinding(and-gatesmith-1)",
+      "circuit": {
+        "schemaVersion": 1,
+        "id": "two-author-half-adder",
+        "name": "Two-author half adder",
+        "nodes": [
+          {
+            "id": "in-0",
+            "kind": "INPUT",
+            "name": "a",
+            "label": "A",
+            "index": 0,
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "id": "in-1",
+            "kind": "INPUT",
+            "name": "b",
+            "label": "B",
+            "index": 1,
+            "position": {
+              "x": 0,
+              "y": 96
+            }
+          },
+          {
+            "id": "module-1",
+            "kind": "MODULE",
+            "module": {
+              "chainId": 196,
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "circuitId": "1",
+              "nIn": 2,
+              "nOut": 1,
+              "label": "XOR",
+              "inputNames": [
+                "A",
+                "B"
+              ],
+              "outputNames": [
+                "Y"
+              ],
+              "truthTable": [
+                [
+                  0
+                ],
+                [
+                  1
+                ],
+                [
+                  1
+                ],
+                [
+                  0
+                ]
+              ]
+            },
+            "position": {
+              "x": 240,
+              "y": 0
+            }
+          },
+          {
+            "id": "module-2",
+            "kind": "MODULE",
+            "module": {
+              "chainId": 196,
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "circuitId": "1",
+              "nIn": 2,
+              "nOut": 1,
+              "label": "AND",
+              "inputNames": [
+                "A",
+                "B"
+              ],
+              "outputNames": [
+                "Y"
+              ],
+              "truthTable": [
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  0
+                ],
+                [
+                  1
+                ]
+              ]
+            },
+            "position": {
+              "x": 240,
+              "y": 96
+            }
+          },
+          {
+            "id": "out-0",
+            "kind": "OUTPUT",
+            "name": "sum",
+            "label": "Sum",
+            "index": 0,
+            "position": {
+              "x": 480,
+              "y": 0
+            }
+          },
+          {
+            "id": "out-1",
+            "kind": "OUTPUT",
+            "name": "carry",
+            "label": "Carry",
+            "index": 1,
+            "position": {
+              "x": 480,
+              "y": 96
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "wire-1",
+            "from": {
+              "node": "in-0",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-1",
+              "pin": "i0"
+            }
+          },
+          {
+            "id": "wire-2",
+            "from": {
+              "node": "in-1",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-1",
+              "pin": "i1"
+            }
+          },
+          {
+            "id": "wire-3",
+            "from": {
+              "node": "in-0",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-2",
+              "pin": "i0"
+            }
+          },
+          {
+            "id": "wire-4",
+            "from": {
+              "node": "in-1",
+              "pin": "out"
+            },
+            "to": {
+              "node": "module-2",
+              "pin": "i1"
+            }
+          },
+          {
+            "id": "wire-5",
+            "from": {
+              "node": "module-1",
+              "pin": "o0"
+            },
+            "to": {
+              "node": "out-0",
+              "pin": "in"
+            }
+          },
+          {
+            "id": "wire-6",
+            "from": {
+              "node": "module-2",
+              "pin": "o0"
+            },
+            "to": {
+              "node": "out-1",
+              "pin": "in"
+            }
+          }
+        ]
+      },
+      "modules": [
+        {
+          "key": "xor-tapeout-1",
+          "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+          "cpuIndex": 0,
+          "cpuName": "OnlyTestXLayer",
+          "circuitId": "1",
+          "author": {
+            "address": "0x571d447f4f24688eC35Ccf07f1D6993655F6aF15",
+            "tapeoutBlock": 71026051,
+            "tapeoutTx": "0x407402bee88c4663f64ea2c4c3184277c381f32546c4bceaabc8a31776b49210"
+          },
+          "gateCount": 4,
+          "truthTable": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ],
+          "netlist": "0x00000002000003000000020000040000000300000400000005000006",
+          "pinnedAtBlock": 73523454
+        },
+        {
+          "key": "and-gatesmith-1",
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "cpuIndex": 237,
+          "cpuName": "GateSmith",
+          "circuitId": "1",
+          "author": {
+            "address": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b",
+            "tapeoutBlock": 71498698,
+            "tapeoutTx": "0x4317e6503fb7dbedf467872f28bb53f587d4b2b9373c6873d340d169e527915a"
+          },
+          "gateCount": 2,
+          "truthTable": [
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "netlist": "0x0000000200000300000001000004",
+          "pinnedAtBlock": 73523454
+        }
+      ],
+      "expected": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "compiled": {
+        "ok": true,
+        "netlist": {
+          "nIn": 2,
+          "nOut": 2,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        "bytes": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+        "digest": "0xc47422e7cba29e0082bb2a0491d5d8d308df54a5b9a2f4871e815ddcf581abd6",
+        "signalOf": {
+          "in-0:out": 2,
+          "in-1:out": 3,
+          "module-1:i0": 2,
+          "module-1:i1": 3,
+          "module-1:o0": 4,
+          "module-2:i0": 2,
+          "module-2:i1": 3,
+          "module-2:o0": 5,
+          "out-0:in": 4,
+          "out-1:in": 5
+        },
+        "nandCount": 0,
+        "refCount": 2,
+        "bufferedOutputs": 0
+      },
+      "verifyCompiled": {
+        "equivalent": true,
+        "mismatchedRows": [],
+        "unresolved": []
+      },
+      "semanticTable": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "netlistTable": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "localInfo": {
+        "nIn": 2,
+        "nOut": 2,
+        "nState": 0,
+        "gateCount": 6
+      }
+    }
+  ],
+  "gatequestProcessor": {
+    "args": {
+      "name": "GateQuest",
+      "symbol": "GQ",
+      "story": "Circuits that GateQuest learners publish by wiring together other people's published TapeOut circuits.",
+      "transistorSupply": "10000",
+      "mintPrice": "0"
+    },
+    "creator": "0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1",
+    "deployFeeWei": "6600000000000000",
+    "cpuCountBefore": "376",
+    "dryRun": {
+      "transistors": "0x544100305fe35cB8940AD8477402190231f23da0",
+      "circuits": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08"
+    },
+    "gasEstimate": "774544",
+    "forkTxHash": "0x2a740096f59f27a6df70e3f27d52714dad1aaa6da83db791bb0f6a0300811a0e",
+    "receipt": {
+      "status": "success",
+      "blockNumber": "73679314",
+      "gasUsed": "762934",
+      "effectiveGasPrice": "1013476864"
+    },
+    "event": {
+      "circuits": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+      "transistors": "0x544100305fe35cB8940AD8477402190231f23da0",
+      "creator": "0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1",
+      "name": "GateQuest",
+      "supply": "10000",
+      "mintPrice": "0"
+    },
+    "operatorPaidWei": "7373215957758976",
+    "registration": {
+      "isCPU": true,
+      "cpuCountAfter": "377",
+      "cpuIndex": "376"
+    },
+    "terms": {
+      "name": "GateQuest",
+      "symbol": "GQ",
+      "story": "Circuits that GateQuest learners publish by wiring together other people's published TapeOut circuits.",
+      "supplyCap": "10000",
+      "mintPrice": "0",
+      "creator": "0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1"
+    },
+    "code": {
+      "circuitsProxyCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+      "transistorsProxyCodeHash": "0x393e8ae4a91482c3c172adb22b95a659007edd781d2125ed01bd0f0d701ed436",
+      "cpu0CircuitsProxyCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+      "cpu0TransistorsProxyCodeHash": "0x393e8ae4a91482c3c172adb22b95a659007edd781d2125ed01bd0f0d701ed436"
+    }
+  },
+  "tapeouts": [
+    {
+      "composition": "press-interlock",
+      "processor": "CPU #0",
+      "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+      "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+      "before": {
+        "nextId": "103",
+        "authorCircuitsOnProcessor": "0",
+        "authorBalanceWei": "1000000000000000000"
+      },
+      "quoteRetries": [],
+      "quote": {
+        "chainId": 196,
+        "network": "local-fork",
+        "issuedAt": 1792448374098,
+        "blockNumber": "73679311",
+        "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "netlist": {
+          "nIn": 3,
+          "nOut": 1,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                5,
+                4
+              ]
+            }
+          ]
+        },
+        "bytes": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+        "nIn": 3,
+        "nOut": 1,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "1017590740",
+        "implementation": {
+          "ok": true,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": "OnlyTestXLayer",
+        "registered": true,
+        "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+        "issues": [],
+        "children": [
+          {
+            "ref": {
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 2
+            },
+            "pinsMatch": true,
+            "error": null
+          }
+        ],
+        "expectedInfo": {
+          "nIn": 3,
+          "nOut": 1,
+          "nState": 0,
+          "gateCount": 4
+        },
+        "fee": "1300000000000000",
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": {
+            "nand": "0",
+            "latch": "0"
+          }
+        },
+        "predictedCircuitId": "104",
+        "dryRunError": null,
+        "gasLimit": "307773",
+        "maxCostWei": "1613186954822020",
+        "ready": true,
+        "blockers": []
+      },
+      "transaction": {
+        "chainId": 196,
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "to": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "data": "0x7bd3ac1d000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004a0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e8260000000000000001020100000500000400000000000000000000000000000000000000000000",
+        "value": "1300000000000000",
+        "gas": "307773"
+      },
+      "forkTxHash": "0x83ff50e38816e70e3ac671c4e42bf58e32b0ba1dea78020c49b718f3c0b16777",
+      "confirmRetries": [],
+      "confirmations": [
+        {
+          "network": "local-fork",
+          "txHash": "0x83ff50e38816e70e3ac671c4e42bf58e32b0ba1dea78020c49b718f3c0b16777",
+          "blockNumber": "73679312",
+          "gasUsed": "250799",
+          "effectiveGasPrice": "1017590740",
+          "status": "PUBLISHED_VERIFIED",
+          "circuitId": "104",
+          "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+          "feePaidWei": "1555210740001260",
+          "checks": [
+            {
+              "id": "transaction",
+              "outcome": "pass",
+              "detail": "0x8a90…5c1A sent the quoted tapeout call to processor 0x839b…574e with exactly TAPEOUT_FEE."
+            },
+            {
+              "id": "implementation",
+              "outcome": "pass",
+              "detail": "At block 73679312, TapeOut's factory, both beacons and processor 0x839b…574e run the code GateQuest reviewed."
+            },
+            {
+              "id": "events",
+              "outcome": "pass",
+              "detail": "Processor 0x839b…574e emitted TapedOut for circuit #104 (gateCount 4, nState 0) and minted it to 0x8a90…5c1A."
+            },
+            {
+              "id": "netlist",
+              "outcome": "pass",
+              "detail": "netlist(104) at block 73679312 returned exactly the 74 bytes that were quoted."
+            },
+            {
+              "id": "circuitInfo",
+              "outcome": "pass",
+              "detail": "circuitInfo(104) at block 73679312 is (nIn 3, nOut 1, nState 0, gateCount 4), as quoted."
+            },
+            {
+              "id": "evaluation",
+              "outcome": "pass",
+              "detail": "The local fork of X Layer evaluated all 8 rows at block 73679312, and every one matches the expected truth table."
+            }
+          ],
+          "evaluations": [
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                0,
+                0,
+                0
+              ],
+              "packedInput": "0x00",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                1,
+                0,
+                0
+              ],
+              "packedInput": "0x01",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010100000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                0,
+                1,
+                0
+              ],
+              "packedInput": "0x02",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010200000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                1,
+                1,
+                0
+              ],
+              "packedInput": "0x03",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010300000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "packedInput": "0x04",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010400000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "packedInput": "0x05",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010500000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                0,
+                1,
+                1
+              ],
+              "packedInput": "0x06",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010600000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "104",
+              "inputs": [
+                1,
+                1,
+                1
+              ],
+              "packedInput": "0x07",
+              "packedOutput": "0x01",
+              "outputs": [
+                1
+              ],
+              "blockNumber": "73679312",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000068000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010700000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448392446,
+              "completedAt": 1792448394119,
+              "latencyMs": 1673.0095000000001
+            }
+          ]
+        }
+      ],
+      "after": {
+        "authorBalanceWei": "998444789259998740",
+        "nand": "0",
+        "latch": "0"
+      },
+      "evalRows": [
+        {
+          "row": 0,
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x00",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x00",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 1,
+          "inputs": [
+            1,
+            0,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x01",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x01",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 2,
+          "inputs": [
+            0,
+            1,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x02",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x02",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 3,
+          "inputs": [
+            1,
+            1,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x03",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x03",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 4,
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x04",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x04",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 5,
+          "inputs": [
+            1,
+            0,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x05",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x05",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 6,
+          "inputs": [
+            0,
+            1,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x06",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x06",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 7,
+          "inputs": [
+            1,
+            1,
+            1
+          ],
+          "expected": [
+            1
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x07",
+            "packedOutput": "0x01",
+            "outputs": [
+              1
+            ],
+            "blockNumber": "73679312"
+          },
+          "direct": {
+            "packedInput": "0x07",
+            "returned": "0x01",
+            "outputs": [
+              1
+            ]
+          },
+          "match": true
+        }
+      ]
+    },
+    {
+      "composition": "two-author-half-adder",
+      "processor": "CPU #0",
+      "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+      "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+      "before": {
+        "nextId": "104",
+        "authorCircuitsOnProcessor": "1",
+        "authorBalanceWei": "998444789259998740"
+      },
+      "quoteRetries": [],
+      "quote": {
+        "chainId": 196,
+        "network": "local-fork",
+        "issuedAt": 1792448394144,
+        "blockNumber": "73679312",
+        "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "netlist": {
+          "nIn": 2,
+          "nOut": 2,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        "bytes": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+        "nIn": 2,
+        "nOut": 2,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "1015397150",
+        "implementation": {
+          "ok": true,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": "OnlyTestXLayer",
+        "registered": true,
+        "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+        "issues": [],
+        "children": [
+          {
+            "ref": {
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 4
+            },
+            "pinsMatch": true,
+            "error": null
+          },
+          {
+            "ref": {
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 2
+            },
+            "pinsMatch": true,
+            "error": null
+          }
+        ],
+        "expectedInfo": {
+          "nIn": 2,
+          "nOut": 2,
+          "nState": 0,
+          "gateCount": 6
+        },
+        "fee": "1300000000000000",
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": {
+            "nand": "0",
+            "latch": "0"
+          }
+        },
+        "predictedCircuitId": "105",
+        "dryRunError": null,
+        "gasLimit": "291803",
+        "maxCostWei": "1596295934561450",
+        "ready": true,
+        "blockers": []
+      },
+      "transaction": {
+        "chainId": 196,
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "to": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "data": "0x7bd3ac1d000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004a02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e8260000000000000001020100000200000300000000000000000000000000000000000000000000",
+        "value": "1300000000000000",
+        "gas": "291803"
+      },
+      "forkTxHash": "0xc0f485880698356439402628f502fbb7c9ce01544d823810e30e96065c1105ce",
+      "confirmRetries": [],
+      "confirmations": [
+        {
+          "network": "local-fork",
+          "txHash": "0xc0f485880698356439402628f502fbb7c9ce01544d823810e30e96065c1105ce",
+          "blockNumber": "73679313",
+          "gasUsed": "237699",
+          "effectiveGasPrice": "1015397150",
+          "status": "PUBLISHED_VERIFIED",
+          "circuitId": "105",
+          "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+          "feePaidWei": "1541358887157850",
+          "checks": [
+            {
+              "id": "transaction",
+              "outcome": "pass",
+              "detail": "0x8a90…5c1A sent the quoted tapeout call to processor 0x839b…574e with exactly TAPEOUT_FEE."
+            },
+            {
+              "id": "implementation",
+              "outcome": "pass",
+              "detail": "At block 73679313, TapeOut's factory, both beacons and processor 0x839b…574e run the code GateQuest reviewed."
+            },
+            {
+              "id": "events",
+              "outcome": "pass",
+              "detail": "Processor 0x839b…574e emitted TapedOut for circuit #105 (gateCount 6, nState 0) and minted it to 0x8a90…5c1A."
+            },
+            {
+              "id": "netlist",
+              "outcome": "pass",
+              "detail": "netlist(105) at block 73679313 returned exactly the 74 bytes that were quoted."
+            },
+            {
+              "id": "circuitInfo",
+              "outcome": "pass",
+              "detail": "circuitInfo(105) at block 73679313 is (nIn 2, nOut 2, nState 0, gateCount 6), as quoted."
+            },
+            {
+              "id": "evaluation",
+              "outcome": "pass",
+              "detail": "The local fork of X Layer evaluated all 4 rows at block 73679313, and every one matches the expected truth table."
+            }
+          ],
+          "evaluations": [
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "105",
+              "inputs": [
+                0,
+                0
+              ],
+              "packedInput": "0x00",
+              "packedOutput": "0x00",
+              "outputs": [
+                0,
+                0
+              ],
+              "blockNumber": "73679313",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448405360,
+              "completedAt": 1792448405367,
+              "latencyMs": 6.700415999999677
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "105",
+              "inputs": [
+                1,
+                0
+              ],
+              "packedInput": "0x01",
+              "packedOutput": "0x01",
+              "outputs": [
+                1,
+                0
+              ],
+              "blockNumber": "73679313",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010100000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448405360,
+              "completedAt": 1792448405367,
+              "latencyMs": 6.700415999999677
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "105",
+              "inputs": [
+                0,
+                1
+              ],
+              "packedInput": "0x02",
+              "packedOutput": "0x01",
+              "outputs": [
+                1,
+                0
+              ],
+              "blockNumber": "73679313",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010200000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448405360,
+              "completedAt": 1792448405367,
+              "latencyMs": 6.700415999999677
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "105",
+              "inputs": [
+                1,
+                1
+              ],
+              "packedInput": "0x03",
+              "packedOutput": "0x02",
+              "outputs": [
+                0,
+                1
+              ],
+              "blockNumber": "73679313",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000069000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010300000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448405360,
+              "completedAt": 1792448405367,
+              "latencyMs": 6.700415999999677
+            }
+          ]
+        }
+      ],
+      "after": {
+        "authorBalanceWei": "996903430372840890",
+        "nand": "0",
+        "latch": "0"
+      },
+      "evalRows": [
+        {
+          "row": 0,
+          "inputs": [
+            0,
+            0
+          ],
+          "expected": [
+            0,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x00",
+            "packedOutput": "0x00",
+            "outputs": [
+              0,
+              0
+            ],
+            "blockNumber": "73679313"
+          },
+          "direct": {
+            "packedInput": "0x00",
+            "returned": "0x00",
+            "outputs": [
+              0,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 1,
+          "inputs": [
+            1,
+            0
+          ],
+          "expected": [
+            1,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x01",
+            "packedOutput": "0x01",
+            "outputs": [
+              1,
+              0
+            ],
+            "blockNumber": "73679313"
+          },
+          "direct": {
+            "packedInput": "0x01",
+            "returned": "0x01",
+            "outputs": [
+              1,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 2,
+          "inputs": [
+            0,
+            1
+          ],
+          "expected": [
+            1,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x02",
+            "packedOutput": "0x01",
+            "outputs": [
+              1,
+              0
+            ],
+            "blockNumber": "73679313"
+          },
+          "direct": {
+            "packedInput": "0x02",
+            "returned": "0x01",
+            "outputs": [
+              1,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 3,
+          "inputs": [
+            1,
+            1
+          ],
+          "expected": [
+            0,
+            1
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x03",
+            "packedOutput": "0x02",
+            "outputs": [
+              0,
+              1
+            ],
+            "blockNumber": "73679313"
+          },
+          "direct": {
+            "packedInput": "0x03",
+            "returned": "0x02",
+            "outputs": [
+              0,
+              1
+            ]
+          },
+          "match": true
+        }
+      ]
+    },
+    {
+      "composition": "press-interlock",
+      "processor": "GateQuest processor (created on the fork)",
+      "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+      "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+      "before": {
+        "nextId": "0",
+        "authorCircuitsOnProcessor": "0",
+        "authorBalanceWei": "996903430372840890"
+      },
+      "quoteRetries": [],
+      "quote": {
+        "chainId": 196,
+        "network": "local-fork",
+        "issuedAt": 1792448418430,
+        "blockNumber": "73679314",
+        "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "netlist": {
+          "nIn": 3,
+          "nOut": 1,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                5,
+                4
+              ]
+            }
+          ]
+        },
+        "bytes": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+        "nIn": 3,
+        "nOut": 1,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "1011804497",
+        "implementation": {
+          "ok": true,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": "GateQuest",
+        "registered": true,
+        "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+        "issues": [],
+        "children": [
+          {
+            "ref": {
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 2
+            },
+            "pinsMatch": true,
+            "error": null
+          }
+        ],
+        "expectedInfo": {
+          "nIn": 3,
+          "nOut": 1,
+          "nState": 0,
+          "gateCount": 4
+        },
+        "fee": "1300000000000000",
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": {
+            "nand": "0",
+            "latch": "0"
+          }
+        },
+        "predictedCircuitId": "1",
+        "dryRunError": null,
+        "gasLimit": "328618",
+        "maxCostWei": "1632497170195146",
+        "ready": true,
+        "blockers": []
+      },
+      "transaction": {
+        "chainId": 196,
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "to": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+        "data": "0x7bd3ac1d000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004a0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e8260000000000000001020100000500000400000000000000000000000000000000000000000000",
+        "value": "1300000000000000",
+        "gas": "328618"
+      },
+      "forkTxHash": "0x70feb9ccd1ab7c0372e488cec0dc3c2932bb81c968d9620c0c5e3a607cb317a0",
+      "confirmRetries": [],
+      "confirmations": [
+        {
+          "network": "local-fork",
+          "txHash": "0x70feb9ccd1ab7c0372e488cec0dc3c2932bb81c968d9620c0c5e3a607cb317a0",
+          "blockNumber": "73679315",
+          "gasUsed": "267899",
+          "effectiveGasPrice": "1011804497",
+          "status": "PUBLISHED_VERIFIED",
+          "circuitId": "1",
+          "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+          "feePaidWei": "1571061412941803",
+          "checks": [
+            {
+              "id": "transaction",
+              "outcome": "pass",
+              "detail": "0x8a90…5c1A sent the quoted tapeout call to processor 0x801D…7B08 with exactly TAPEOUT_FEE."
+            },
+            {
+              "id": "implementation",
+              "outcome": "pass",
+              "detail": "At block 73679315, TapeOut's factory, both beacons and processor 0x801D…7B08 run the code GateQuest reviewed."
+            },
+            {
+              "id": "events",
+              "outcome": "pass",
+              "detail": "Processor 0x801D…7B08 emitted TapedOut for circuit #1 (gateCount 4, nState 0) and minted it to 0x8a90…5c1A."
+            },
+            {
+              "id": "netlist",
+              "outcome": "pass",
+              "detail": "netlist(1) at block 73679315 returned exactly the 74 bytes that were quoted."
+            },
+            {
+              "id": "circuitInfo",
+              "outcome": "pass",
+              "detail": "circuitInfo(1) at block 73679315 is (nIn 3, nOut 1, nState 0, gateCount 4), as quoted."
+            },
+            {
+              "id": "evaluation",
+              "outcome": "pass",
+              "detail": "The local fork of X Layer evaluated all 8 rows at block 73679315, and every one matches the expected truth table."
+            }
+          ],
+          "evaluations": [
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                0,
+                0,
+                0
+              ],
+              "packedInput": "0x00",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                1,
+                0,
+                0
+              ],
+              "packedInput": "0x01",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010100000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                0,
+                1,
+                0
+              ],
+              "packedInput": "0x02",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010200000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                1,
+                1,
+                0
+              ],
+              "packedInput": "0x03",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010300000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "packedInput": "0x04",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010400000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "packedInput": "0x05",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010500000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                0,
+                1,
+                1
+              ],
+              "packedInput": "0x06",
+              "packedOutput": "0x00",
+              "outputs": [
+                0
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010600000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "1",
+              "inputs": [
+                1,
+                1,
+                1
+              ],
+              "packedInput": "0x07",
+              "packedOutput": "0x01",
+              "outputs": [
+                1
+              ],
+              "blockNumber": "73679315",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010700000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448422186,
+              "completedAt": 1792448422192,
+              "latencyMs": 6.043082999996841
+            }
+          ]
+        }
+      ],
+      "after": {
+        "authorBalanceWei": "995332368959899087",
+        "nand": "0",
+        "latch": "0"
+      },
+      "evalRows": [
+        {
+          "row": 0,
+          "inputs": [
+            0,
+            0,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x00",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x00",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 1,
+          "inputs": [
+            1,
+            0,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x01",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x01",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 2,
+          "inputs": [
+            0,
+            1,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x02",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x02",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 3,
+          "inputs": [
+            1,
+            1,
+            0
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x03",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x03",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 4,
+          "inputs": [
+            0,
+            0,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x04",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x04",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 5,
+          "inputs": [
+            1,
+            0,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x05",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x05",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 6,
+          "inputs": [
+            0,
+            1,
+            1
+          ],
+          "expected": [
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x06",
+            "packedOutput": "0x00",
+            "outputs": [
+              0
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x06",
+            "returned": "0x00",
+            "outputs": [
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 7,
+          "inputs": [
+            1,
+            1,
+            1
+          ],
+          "expected": [
+            1
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x07",
+            "packedOutput": "0x01",
+            "outputs": [
+              1
+            ],
+            "blockNumber": "73679315"
+          },
+          "direct": {
+            "packedInput": "0x07",
+            "returned": "0x01",
+            "outputs": [
+              1
+            ]
+          },
+          "match": true
+        }
+      ]
+    },
+    {
+      "composition": "two-author-half-adder",
+      "processor": "GateQuest processor (created on the fork)",
+      "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+      "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+      "before": {
+        "nextId": "1",
+        "authorCircuitsOnProcessor": "1",
+        "authorBalanceWei": "995332368959899087"
+      },
+      "quoteRetries": [],
+      "quote": {
+        "chainId": 196,
+        "network": "local-fork",
+        "issuedAt": 1792448422204,
+        "blockNumber": "73679315",
+        "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "netlist": {
+          "nIn": 2,
+          "nOut": 2,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        "bytes": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+        "nIn": 2,
+        "nOut": 2,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "1010332700",
+        "implementation": {
+          "ok": true,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": "GateQuest",
+        "registered": true,
+        "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+        "issues": [],
+        "children": [
+          {
+            "ref": {
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 4
+            },
+            "pinsMatch": true,
+            "error": null
+          },
+          {
+            "ref": {
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1"
+            },
+            "registered": true,
+            "info": {
+              "nIn": 2,
+              "nOut": 1,
+              "nState": 0,
+              "gateCount": 2
+            },
+            "pinsMatch": true,
+            "error": null
+          }
+        ],
+        "expectedInfo": {
+          "nIn": 2,
+          "nOut": 2,
+          "nState": 0,
+          "gateCount": 6
+        },
+        "fee": "1300000000000000",
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": {
+            "nand": "0",
+            "latch": "0"
+          }
+        },
+        "predictedCircuitId": "2",
+        "dryRunError": null,
+        "gasLimit": "294850",
+        "maxCostWei": "1597896596595000",
+        "ready": true,
+        "blockers": []
+      },
+      "transaction": {
+        "chainId": 196,
+        "from": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+        "to": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+        "data": "0x7bd3ac1d000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004a02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e8260000000000000001020100000200000300000000000000000000000000000000000000000000",
+        "value": "1300000000000000",
+        "gas": "294850"
+      },
+      "forkTxHash": "0xef66a03d190f36255dd0e230340424b907176269204f7d1d4247043b721fb7ba",
+      "confirmRetries": [],
+      "confirmations": [
+        {
+          "network": "local-fork",
+          "txHash": "0xef66a03d190f36255dd0e230340424b907176269204f7d1d4247043b721fb7ba",
+          "blockNumber": "73679316",
+          "gasUsed": "240199",
+          "effectiveGasPrice": "1010332700",
+          "status": "PUBLISHED_VERIFIED",
+          "circuitId": "2",
+          "author": "0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A",
+          "feePaidWei": "1542680904207300",
+          "checks": [
+            {
+              "id": "transaction",
+              "outcome": "pass",
+              "detail": "0x8a90…5c1A sent the quoted tapeout call to processor 0x801D…7B08 with exactly TAPEOUT_FEE."
+            },
+            {
+              "id": "implementation",
+              "outcome": "pass",
+              "detail": "At block 73679316, TapeOut's factory, both beacons and processor 0x801D…7B08 run the code GateQuest reviewed."
+            },
+            {
+              "id": "events",
+              "outcome": "pass",
+              "detail": "Processor 0x801D…7B08 emitted TapedOut for circuit #2 (gateCount 6, nState 0) and minted it to 0x8a90…5c1A."
+            },
+            {
+              "id": "netlist",
+              "outcome": "pass",
+              "detail": "netlist(2) at block 73679316 returned exactly the 74 bytes that were quoted."
+            },
+            {
+              "id": "circuitInfo",
+              "outcome": "pass",
+              "detail": "circuitInfo(2) at block 73679316 is (nIn 2, nOut 2, nState 0, gateCount 6), as quoted."
+            },
+            {
+              "id": "evaluation",
+              "outcome": "pass",
+              "detail": "The local fork of X Layer evaluated all 4 rows at block 73679316, and every one matches the expected truth table."
+            }
+          ],
+          "evaluations": [
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "2",
+              "inputs": [
+                0,
+                0
+              ],
+              "packedInput": "0x00",
+              "packedOutput": "0x00",
+              "outputs": [
+                0,
+                0
+              ],
+              "blockNumber": "73679316",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448425225,
+              "completedAt": 1792448425229,
+              "latencyMs": 4.2454170000128215
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "2",
+              "inputs": [
+                1,
+                0
+              ],
+              "packedInput": "0x01",
+              "packedOutput": "0x01",
+              "outputs": [
+                1,
+                0
+              ],
+              "blockNumber": "73679316",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010100000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448425225,
+              "completedAt": 1792448425229,
+              "latencyMs": 4.2454170000128215
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "2",
+              "inputs": [
+                0,
+                1
+              ],
+              "packedInput": "0x02",
+              "packedOutput": "0x01",
+              "outputs": [
+                1,
+                0
+              ],
+              "blockNumber": "73679316",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010200000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448425225,
+              "completedAt": 1792448425229,
+              "latencyMs": 4.2454170000128215
+            },
+            {
+              "chainId": 196,
+              "network": "local-fork",
+              "cpu": "0x801D91fd7859344672eEfEeEb8730F22Aa817B08",
+              "id": "2",
+              "inputs": [
+                1,
+                1
+              ],
+              "packedInput": "0x03",
+              "packedOutput": "0x02",
+              "outputs": [
+                0,
+                1
+              ],
+              "blockNumber": "73679316",
+              "rpcUrl": "http://127.0.0.1:8697",
+              "calldata": "0x934d06ea0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000010300000000000000000000000000000000000000000000000000000000000000",
+              "via": "multicall3",
+              "startedAt": 1792448425225,
+              "completedAt": 1792448425229,
+              "latencyMs": 4.2454170000128215
+            }
+          ]
+        }
+      ],
+      "after": {
+        "authorBalanceWei": "993789688055691787",
+        "nand": "0",
+        "latch": "0"
+      },
+      "evalRows": [
+        {
+          "row": 0,
+          "inputs": [
+            0,
+            0
+          ],
+          "expected": [
+            0,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x00",
+            "packedOutput": "0x00",
+            "outputs": [
+              0,
+              0
+            ],
+            "blockNumber": "73679316"
+          },
+          "direct": {
+            "packedInput": "0x00",
+            "returned": "0x00",
+            "outputs": [
+              0,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 1,
+          "inputs": [
+            1,
+            0
+          ],
+          "expected": [
+            1,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x01",
+            "packedOutput": "0x01",
+            "outputs": [
+              1,
+              0
+            ],
+            "blockNumber": "73679316"
+          },
+          "direct": {
+            "packedInput": "0x01",
+            "returned": "0x01",
+            "outputs": [
+              1,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 2,
+          "inputs": [
+            0,
+            1
+          ],
+          "expected": [
+            1,
+            0
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x02",
+            "packedOutput": "0x01",
+            "outputs": [
+              1,
+              0
+            ],
+            "blockNumber": "73679316"
+          },
+          "direct": {
+            "packedInput": "0x02",
+            "returned": "0x01",
+            "outputs": [
+              1,
+              0
+            ]
+          },
+          "match": true
+        },
+        {
+          "row": 3,
+          "inputs": [
+            1,
+            1
+          ],
+          "expected": [
+            0,
+            1
+          ],
+          "viaPublishCore": {
+            "packedInput": "0x03",
+            "packedOutput": "0x02",
+            "outputs": [
+              0,
+              1
+            ],
+            "blockNumber": "73679316"
+          },
+          "direct": {
+            "packedInput": "0x03",
+            "returned": "0x02",
+            "outputs": [
+              0,
+              1
+            ]
+          },
+          "match": true
+        }
+      ]
+    }
+  ],
+  "costs": [
+    {
+      "action": "tapeout press-interlock on CPU #0",
+      "composition": "press-interlock",
+      "processor": "CPU #0",
+      "valueWei": "1300000000000000",
+      "gasUsed": "250799",
+      "gasLimit": "307773",
+      "firstCircuitOfSender": true,
+      "firstCircuitOnProcessor": false,
+      "atForkGasPrice": {
+        "gasPriceWei": "1017590740",
+        "totalWei": "1555210740001260",
+        "totalOkb": "0.00155521074000126"
+      },
+      "atLiveGasPrice": {
+        "gasPriceWei": "20000001",
+        "l1DataFeeWei": "0",
+        "operatorFeeWei": "0",
+        "totalWei": "1305015980250799",
+        "totalOkb": "0.001305015980250799",
+        "maxAtGasLimitOkb": "0.001306155460307773"
+      }
+    },
+    {
+      "action": "tapeout two-author-half-adder on CPU #0",
+      "composition": "two-author-half-adder",
+      "processor": "CPU #0",
+      "valueWei": "1300000000000000",
+      "gasUsed": "237699",
+      "gasLimit": "291803",
+      "firstCircuitOfSender": false,
+      "firstCircuitOnProcessor": false,
+      "atForkGasPrice": {
+        "gasPriceWei": "1015397150",
+        "totalWei": "1541358887157850",
+        "totalOkb": "0.00154135888715785"
+      },
+      "atLiveGasPrice": {
+        "gasPriceWei": "20000001",
+        "l1DataFeeWei": "0",
+        "operatorFeeWei": "0",
+        "totalWei": "1304753980237699",
+        "totalOkb": "0.001304753980237699",
+        "maxAtGasLimitOkb": "0.001305836060291803"
+      }
+    },
+    {
+      "action": "tapeout press-interlock on GateQuest processor (created on the fork)",
+      "composition": "press-interlock",
+      "processor": "GateQuest processor (created on the fork)",
+      "valueWei": "1300000000000000",
+      "gasUsed": "267899",
+      "gasLimit": "328618",
+      "firstCircuitOfSender": true,
+      "firstCircuitOnProcessor": true,
+      "atForkGasPrice": {
+        "gasPriceWei": "1011804497",
+        "totalWei": "1571061412941803",
+        "totalOkb": "0.001571061412941803"
+      },
+      "atLiveGasPrice": {
+        "gasPriceWei": "20000001",
+        "l1DataFeeWei": "0",
+        "operatorFeeWei": "0",
+        "totalWei": "1305357980267899",
+        "totalOkb": "0.001305357980267899",
+        "maxAtGasLimitOkb": "0.001306572360328618"
+      }
+    },
+    {
+      "action": "tapeout two-author-half-adder on GateQuest processor (created on the fork)",
+      "composition": "two-author-half-adder",
+      "processor": "GateQuest processor (created on the fork)",
+      "valueWei": "1300000000000000",
+      "gasUsed": "240199",
+      "gasLimit": "294850",
+      "firstCircuitOfSender": false,
+      "firstCircuitOnProcessor": false,
+      "atForkGasPrice": {
+        "gasPriceWei": "1010332700",
+        "totalWei": "1542680904207300",
+        "totalOkb": "0.0015426809042073"
+      },
+      "atLiveGasPrice": {
+        "gasPriceWei": "20000001",
+        "l1DataFeeWei": "0",
+        "operatorFeeWei": "0",
+        "totalWei": "1304803980240199",
+        "totalOkb": "0.001304803980240199",
+        "maxAtGasLimitOkb": "0.00130589700029485"
+      }
+    },
+    {
+      "action": "createCPU of the GateQuest processor",
+      "composition": null,
+      "processor": "factory",
+      "valueWei": "6600000000000000",
+      "gasUsed": "762934",
+      "gasLimit": null,
+      "firstCircuitOfSender": null,
+      "firstCircuitOnProcessor": null,
+      "atForkGasPrice": {
+        "gasPriceWei": "1013476864",
+        "totalWei": "7373215957758976",
+        "totalOkb": "0.007373215957758976"
+      },
+      "atLiveGasPrice": {
+        "gasPriceWei": "20000001",
+        "l1DataFeeWei": "0",
+        "operatorFeeWei": "0",
+        "totalWei": "6615258680762934",
+        "totalOkb": "0.006615258680762934",
+        "maxAtGasLimitOkb": null
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "env-fork",
+      "title": "FORK_RPC is a local anvil node forked from X Layer mainnet (chain 196)",
+      "pass": true,
+      "detail": "anvil/v1.7.1 on http://127.0.0.1:8697, chain 196, forked at block 73679311 from http://127.0.0.1:8698 (hardfork Bpo1); eth_gasPrice 1017590740 wei.",
+      "ms": 7
+    },
+    {
+      "id": "env-upstream",
+      "title": "the fork block has the same hash on the fork and on the upstream X Layer RPC",
+      "pass": true,
+      "detail": "Block 73679311 is 0x30cb520af07afe8d4fd0b8fd193570bb29c564bad5d7545ce968386224a2bf12 on both.",
+      "ms": 3305
+    },
+    {
+      "id": "env-live-gas",
+      "title": "the live gas price of X Layer mainnet, read with cast gas-price",
+      "pass": true,
+      "detail": "20000001 wei (0.020000001 gwei) on https://rpc.xlayer.tech, head block 73679326.",
+      "ms": 2908
+    },
+    {
+      "id": "env-accounts",
+      "title": "the author and the operator are fresh synthetic addresses, funded and impersonated on the fork only",
+      "pass": true,
+      "detail": "author 0x8a90761e74987c4eFd60A7dFe7Cc1d124e3b5c1A: balance 0, nonce 0, no code at the fork block; funded with 1 OKB on the fork. operator 0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1: balance 0, nonce 0, no code at the fork block; funded with 1 OKB on the fork.",
+      "ms": 2944
+    },
+    {
+      "id": "press-interlock-compile",
+      "title": "compile() turns the press-interlock graph into the specified REF-only netlist",
+      "pass": true,
+      "detail": "REF(0x40dd85697dfbba97887c6dd058d2396edd83e826 #1, 2 in, 1 out, ins [2, 3]) REF(0x40dd85697dfbba97887c6dd058d2396edd83e826 #1, 2 in, 1 out, ins [5, 4]), 74 bytes, digest 0xbff83b30d5e30cb1cc00d92397e170ebc31d19254d20cf3811d67e0cf12a0bd4.",
+      "ms": 5
+    },
+    {
+      "id": "press-interlock-verify",
+      "title": "verifyCompiled against resolveCuratedCircuit finds the netlist equivalent to the graph on every row",
+      "pass": true,
+      "detail": "Equivalent on all 8 rows; every REF resolved from the curated pinned netlists.",
+      "ms": 3
+    },
+    {
+      "id": "press-interlock-tables",
+      "title": "the graph's truth table and the compiled netlist's both equal the expected table",
+      "pass": true,
+      "detail": "Both give [[0],[0],[0],[0],[0],[0],[0],[1]]; locally the circuit has nIn 3, nOut 1, nState 0, gateCount 4.",
+      "ms": 1
+    },
+    {
+      "id": "two-author-half-adder-compile",
+      "title": "compile() turns the two-author-half-adder graph into the specified REF-only netlist",
+      "pass": true,
+      "detail": "REF(0x839bdd6fa7a66416a609a735e11de5411b98574e #1, 2 in, 1 out, ins [2, 3]) REF(0x40dd85697dfbba97887c6dd058d2396edd83e826 #1, 2 in, 1 out, ins [2, 3]), 74 bytes, digest 0xc47422e7cba29e0082bb2a0491d5d8d308df54a5b9a2f4871e815ddcf581abd6.",
+      "ms": 1
+    },
+    {
+      "id": "two-author-half-adder-verify",
+      "title": "verifyCompiled against resolveCuratedCircuit finds the netlist equivalent to the graph on every row",
+      "pass": true,
+      "detail": "Equivalent on all 4 rows; every REF resolved from the curated pinned netlists.",
+      "ms": 0
+    },
+    {
+      "id": "two-author-half-adder-tables",
+      "title": "the graph's truth table and the compiled netlist's both equal the expected table",
+      "pass": true,
+      "detail": "Both give [[0,0],[1,0],[1,0],[0,1]]; locally the circuit has nIn 2, nOut 2, nState 0, gateCount 6.",
+      "ms": 1
+    },
+    {
+      "id": "cpu0-press-interlock-quote",
+      "title": "quoteTapeout of press-interlock on CPU #0 is ready: REF-only, implementation pins match, predicted id nextId + 1",
+      "pass": true,
+      "detail": "Ready at fork block 73679311: the dry run mints #104 (nextId 103), fee 1300000000000000 wei, gas limit 307773 at 1017590740 wei, estimated cost at most 1613186954822020 wei at that price; nIn 3, nOut 1, nState 0, gateCount 4 as the curated netlists predict.",
+      "ms": 23314
+    },
+    {
+      "id": "cpu0-press-interlock-publish",
+      "title": "the wallet's transaction lands and confirmTapeout reports PUBLISHED_VERIFIED with the predicted id",
+      "pass": true,
+      "detail": "Fork tx 0x83ff50e38816e70e3ac671c4e42bf58e32b0ba1dea78020c49b718f3c0b16777 minted #104 at block 73679312, gas used 250799 of 307773. transaction pass, implementation pass, events pass, netlist pass, circuitInfo pass, evaluation pass.",
+      "ms": 4555
+    },
+    {
+      "id": "cpu0-press-interlock-paid",
+      "title": "the wallet paid exactly TAPEOUT_FEE plus gas, as confirmTapeout reports, and burned no transistor",
+      "pass": true,
+      "detail": "Balance fell by 1555210740001260 wei = TAPEOUT_FEE 1300000000000000 + 250799 gas × 1017590740 wei; NAND 0, LATCH 0 before and after.",
+      "ms": 9
+    },
+    {
+      "id": "cpu0-press-interlock-eval",
+      "title": "every row evaluated on the fork, through the publish core and directly, equals the expected table",
+      "pass": true,
+      "detail": "8 of 8 rows match [[0],[0],[0],[0],[0],[0],[0],[1]], through Multicall3 at block 73679312 and through direct eval calls.",
+      "ms": 9
+    },
+    {
+      "id": "cpu0-two-author-half-adder-quote",
+      "title": "quoteTapeout of two-author-half-adder on CPU #0 is ready: REF-only, implementation pins match, predicted id nextId + 1",
+      "pass": true,
+      "detail": "Ready at fork block 73679312: the dry run mints #105 (nextId 104), fee 1300000000000000 wei, gas limit 291803 at 1015397150 wei, estimated cost at most 1596295934561450 wei at that price; nIn 2, nOut 2, nState 0, gateCount 6 as the curated netlists predict.",
+      "ms": 7248
+    },
+    {
+      "id": "cpu0-two-author-half-adder-publish",
+      "title": "the wallet's transaction lands and confirmTapeout reports PUBLISHED_VERIFIED with the predicted id",
+      "pass": true,
+      "detail": "Fork tx 0xc0f485880698356439402628f502fbb7c9ce01544d823810e30e96065c1105ce minted #105 at block 73679313, gas used 237699 of 291803. transaction pass, implementation pass, events pass, netlist pass, circuitInfo pass, evaluation pass.",
+      "ms": 3979
+    },
+    {
+      "id": "cpu0-two-author-half-adder-paid",
+      "title": "the wallet paid exactly TAPEOUT_FEE plus gas, as confirmTapeout reports, and burned no transistor",
+      "pass": true,
+      "detail": "Balance fell by 1541358887157850 wei = TAPEOUT_FEE 1300000000000000 + 237699 gas × 1015397150 wei; NAND 0, LATCH 0 before and after.",
+      "ms": 5
+    },
+    {
+      "id": "cpu0-two-author-half-adder-eval",
+      "title": "every row evaluated on the fork, through the publish core and directly, equals the expected table",
+      "pass": true,
+      "detail": "4 of 4 rows match [[0,0],[1,0],[1,0],[0,1]], through Multicall3 at block 73679313 and through direct eval calls.",
+      "ms": 5
+    },
+    {
+      "id": "gatequest-create",
+      "title": "factory.createCPU(\"GateQuest\", \"GQ\", <story>, 10000, 0) at exactly deployFee creates a processor",
+      "pass": true,
+      "detail": "Fork tx 0x2a740096f59f27a6df70e3f27d52714dad1aaa6da83db791bb0f6a0300811a0e: circuits 0x801D91fd7859344672eEfEeEb8730F22Aa817B08, transistors 0x544100305fe35cB8940AD8477402190231f23da0, creator 0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1; paid exactly deployFee 6600000000000000 wei + 762934 gas × 1013476864 wei (estimate 774544).",
+      "ms": 13031
+    },
+    {
+      "id": "gatequest-registered",
+      "title": "the factory registers the new processor: isCPU true, cpuCount + 1, last in cpuAt",
+      "pass": true,
+      "detail": "Registered as CPU #376 (cpuCount 376 -> 377).",
+      "ms": 5
+    },
+    {
+      "id": "gatequest-terms",
+      "title": "the new processor carries the requested name, symbol, story, supply and mint price, and names the operator its creator",
+      "pass": true,
+      "detail": "\"GateQuest\" (GQ), story \"Circuits that GateQuest learners publish by wiring together other people's published TapeOut circuits.\", supplyCap 10000, mintPrice 0, creator 0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1.",
+      "ms": 5
+    },
+    {
+      "id": "gatequest-code",
+      "title": "the new processor's proxies are byte-identical to CPU #0's, so they run the same beacon",
+      "pass": true,
+      "detail": "circuits proxy 0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5 and transistors proxy 0x393e8ae4a91482c3c172adb22b95a659007edd781d2125ed01bd0f0d701ed436, the same as CPU #0's. A BeaconProxy keeps its beacon in its code, so both delegate to the beacons whose implementations the quotes check against the pins.",
+      "ms": 6
+    },
+    {
+      "id": "gatequest-press-interlock-quote",
+      "title": "quoteTapeout of press-interlock on GateQuest processor (created on the fork) is ready: REF-only, implementation pins match, predicted id nextId + 1",
+      "pass": true,
+      "detail": "Ready at fork block 73679314: the dry run mints #1 (nextId 0), fee 1300000000000000 wei, gas limit 328618 at 1011804497 wei, estimated cost at most 1632497170195146 wei at that price; nIn 3, nOut 1, nState 0, gateCount 4 as the curated netlists predict.",
+      "ms": 1545
+    },
+    {
+      "id": "gatequest-press-interlock-publish",
+      "title": "the wallet's transaction lands and confirmTapeout reports PUBLISHED_VERIFIED with the predicted id",
+      "pass": true,
+      "detail": "Fork tx 0x70feb9ccd1ab7c0372e488cec0dc3c2932bb81c968d9620c0c5e3a607cb317a0 minted #1 at block 73679315, gas used 267899 of 328618. transaction pass, implementation pass, events pass, netlist pass, circuitInfo pass, evaluation pass.",
+      "ms": 2222
+    },
+    {
+      "id": "gatequest-press-interlock-paid",
+      "title": "the wallet paid exactly TAPEOUT_FEE plus gas, as confirmTapeout reports, and burned no transistor",
+      "pass": true,
+      "detail": "Balance fell by 1571061412941803 wei = TAPEOUT_FEE 1300000000000000 + 267899 gas × 1011804497 wei; NAND 0, LATCH 0 before and after.",
+      "ms": 4
+    },
+    {
+      "id": "gatequest-press-interlock-eval",
+      "title": "every row evaluated on the fork, through the publish core and directly, equals the expected table",
+      "pass": true,
+      "detail": "8 of 8 rows match [[0],[0],[0],[0],[0],[0],[0],[1]], through Multicall3 at block 73679315 and through direct eval calls.",
+      "ms": 4
+    },
+    {
+      "id": "gatequest-two-author-half-adder-quote",
+      "title": "quoteTapeout of two-author-half-adder on GateQuest processor (created on the fork) is ready: REF-only, implementation pins match, predicted id nextId + 1",
+      "pass": true,
+      "detail": "Ready at fork block 73679315: the dry run mints #2 (nextId 1), fee 1300000000000000 wei, gas limit 294850 at 1010332700 wei, estimated cost at most 1597896596595000 wei at that price; nIn 2, nOut 2, nState 0, gateCount 6 as the curated netlists predict.",
+      "ms": 1619
+    },
+    {
+      "id": "gatequest-two-author-half-adder-publish",
+      "title": "the wallet's transaction lands and confirmTapeout reports PUBLISHED_VERIFIED with the predicted id",
+      "pass": true,
+      "detail": "Fork tx 0xef66a03d190f36255dd0e230340424b907176269204f7d1d4247043b721fb7ba minted #2 at block 73679316, gas used 240199 of 294850. transaction pass, implementation pass, events pass, netlist pass, circuitInfo pass, evaluation pass.",
+      "ms": 1412
+    },
+    {
+      "id": "gatequest-two-author-half-adder-paid",
+      "title": "the wallet paid exactly TAPEOUT_FEE plus gas, as confirmTapeout reports, and burned no transistor",
+      "pass": true,
+      "detail": "Balance fell by 1542680904207300 wei = TAPEOUT_FEE 1300000000000000 + 240199 gas × 1010332700 wei; NAND 0, LATCH 0 before and after.",
+      "ms": 7
+    },
+    {
+      "id": "gatequest-two-author-half-adder-eval",
+      "title": "every row evaluated on the fork, through the publish core and directly, equals the expected table",
+      "pass": true,
+      "detail": "4 of 4 rows match [[0,0],[1,0],[1,0],[0,1]], through Multicall3 at block 73679316 and through direct eval calls.",
+      "ms": 3
+    },
+    {
+      "id": "live-fees",
+      "title": "mainnet charges what the fork did: the same TAPEOUT_FEE and deployFee, no L1 data fee and no operator fee",
+      "pass": true,
+      "detail": "At mainnet block 73679390: TAPEOUT_FEE 1300000000000000 wei, deployFee 6600000000000000 wei, as on the fork; baseFeeScalar 0, blobBaseFeeScalar 0; getOperatorFee 0 for 250799, 237699, 267899, 240199, 762934 gas.",
+      "ms": 8141
+    }
+  ],
+  "snapshot": {
+    "id": "0x0",
+    "revertedAtEnd": true
+  }
+}

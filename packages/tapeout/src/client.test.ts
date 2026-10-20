@@ -421,6 +421,7 @@ describe("evaluateMany", () => {
         const packedInput = bytesToHex(new Uint8Array([index]));
         return {
           chainId: 196,
+          network: "x-layer",
           cpu: CPU0,
           id: 1n,
           inputs,
@@ -443,6 +444,17 @@ describe("evaluateMany", () => {
       expect(completedAt).toBeGreaterThanOrEqual(startedAt);
       expect(latencyMs).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it("runs every eval at the block the caller names", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    await reader.evaluateMany(XOR_1, ALL_ROWS, { nOut: 1, blockNumber: BLOCK });
+    // #then
+    expect(
+      chain.requestsFor("eth_call").map((request) => request.params[1]),
+    ).toEqual([`0x${BLOCK.toString(16)}`]);
   });
 
   it("checks eth_chainId once per reader and reads circuitInfo once per circuit", async () => {
@@ -1052,6 +1064,70 @@ describe("endpoint list", () => {
     expect(() =>
       createTapeoutReader({ rpcUrl: RPC_URL, rpcUrls: [RPC_URL] }),
     ).toThrow(RangeError);
+  });
+
+  it("rejects an endpoint that is not an http or https URL", () => {
+    // #given / #when / #then
+    expect(() => createTapeoutReader({ rpcUrl: "rpc.xlayer.tech" })).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe("local endpoints", () => {
+  const FORK_URL = "http://127.0.0.1:8545";
+
+  it.each([
+    FORK_URL,
+    "http://localhost:8545",
+    "http://anvil.localhost:8545",
+    "http://127.1:8545",
+    "http://[::1]:8545",
+    "http://[::ffff:127.0.0.1]:8545",
+    "http://0.0.0.0:8545",
+    "http://10.0.0.7:8545",
+    "http://172.20.1.2:8545",
+    "http://192.168.1.20:8545",
+    "http://169.254.169.254/",
+    "http://[fd12:3456::1]:8545",
+    "http://[fe80::1]:8545",
+  ])("refuses %s unless allowLocalFork is set, since a fork answers as chain 196 too", (url) => {
+    // #given / #when / #then
+    expect(() => createTapeoutReader({ rpcUrl: url })).toThrow(RangeError);
+  });
+
+  it.each([
+    "https://rpc.xlayer.tech",
+    "https://172.32.0.1",
+    "https://192.169.0.1",
+    "https://[2001:db8::1]",
+  ])("accepts %s, which is not a local address", (url) => {
+    // #given / #when / #then
+    expect(() => createTapeoutReader({ rpcUrl: url })).not.toThrow();
+  });
+
+  it("reads from a local endpoint when allowLocalFork is set, and marks the result as a local fork's", async () => {
+    // #given
+    const reader = createTapeoutReader({
+      rpcUrl: FORK_URL,
+      allowLocalFork: true,
+    });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 0], { nOut: 1 });
+    // #then
+    expect({ outputs: result.outputs, network: result.network }).toEqual({
+      outputs: [1],
+      network: "local-fork",
+    });
+  });
+
+  it("marks a result from a public endpoint as X Layer's", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const result = await reader.evaluate(XOR_1, [1, 0], { nOut: 1 });
+    // #then
+    expect(result.network).toBe("x-layer");
   });
 });
 

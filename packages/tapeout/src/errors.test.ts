@@ -87,24 +87,6 @@ describe("revertError", () => {
 describe("explainChainError", () => {
   it.each<{ name: string; error: unknown; code: string; retryable: boolean }>([
     {
-      name: "an EIP-1193 user rejection",
-      error: { code: 4001, message: "User rejected the request." },
-      code: "USER_REJECTED",
-      retryable: true,
-    },
-    {
-      name: "a viem error wrapping a user rejection",
-      error: Object.assign(new Error("Transaction failed"), {
-        name: "TransactionExecutionError",
-        cause: Object.assign(new Error("User rejected the request."), {
-          name: "UserRejectedRequestError",
-          code: 4001,
-        }),
-      }),
-      code: "USER_REJECTED",
-      retryable: true,
-    },
-    {
       name: "a viem revert carrying ERC1155InsufficientBalance data",
       error: Object.assign(
         new Error('The contract function "tapeout" reverted.'),
@@ -127,15 +109,6 @@ describe("explainChainError", () => {
       }),
       code: "TAPEOUT_FEE",
       retryable: true,
-    },
-    {
-      name: "a wallet's insufficient-funds message",
-      error: {
-        code: -32000,
-        message: "insufficient funds for gas * price + value",
-      },
-      code: "INSUFFICIENT_FUNDS",
-      retryable: false,
     },
     {
       name: "an AbortSignal.timeout DOMException",
@@ -169,6 +142,61 @@ describe("explainChainError", () => {
       code: explanation.code,
       retryable: explanation.retryable,
     }).toEqual({ code, retryable });
+  });
+
+  it.each<{ name: string; error: unknown }>([
+    {
+      name: "an EIP-1193 rejection (4001)",
+      error: { code: 4001, message: "User rejected the request." },
+    },
+    {
+      name: "a rejection MetaMask Mobile nests in data.originalError",
+      error: {
+        code: -32603,
+        message: "Internal JSON-RPC error.",
+        data: { originalError: { code: 4001 } },
+      },
+    },
+    {
+      name: "viem's UserRejectedRequestError inside a transaction error",
+      error: Object.assign(new Error("Transaction failed"), {
+        name: "TransactionExecutionError",
+        cause: Object.assign(new Error("User rejected the request."), {
+          name: "UserRejectedRequestError",
+          code: 4001,
+        }),
+      }),
+    },
+    {
+      name: "a wallet's insufficient-funds message",
+      error: {
+        code: -32000,
+        message: "insufficient funds for gas * price + value",
+      },
+    },
+    {
+      name: "viem's ChainMismatchError",
+      error: Object.assign(
+        new Error(
+          "The current chain of the wallet (id: 56) does not match the target chain for the transaction (id: 196 – X Layer).",
+        ),
+        { name: "ChainMismatchError" },
+      ),
+    },
+    {
+      name: "the wallet module's own WRONG_CHAIN",
+      error: Object.assign(new Error("The wallet is on chain 56."), {
+        name: "WalletError",
+        code: "WRONG_CHAIN",
+      }),
+    },
+  ])("gives $name no wallet verdict of its own: wallet failures are explainWalletError's", ({
+    error,
+  }) => {
+    // #given / #when
+    const explanation = explainChainError(error);
+    // #then
+    expect(explanation.code).toBe("UNKNOWN");
   });
 
   it("names the processor's reason when it rejects a netlist", () => {
@@ -214,8 +242,6 @@ describe("explainChainError", () => {
       "REF_NOT_CPU",
       "TAPEOUT_FEE",
       "INSUFFICIENT_TRANSISTORS",
-      "USER_REJECTED",
-      "INSUFFICIENT_FUNDS",
       "ABORTED",
       "NETLIST_REJECTED",
       "CLOSURE_TOO_LARGE",

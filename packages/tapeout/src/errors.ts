@@ -12,8 +12,6 @@ export type ChainErrorCode =
   | "REF_NOT_CPU"
   | "TAPEOUT_FEE"
   | "INSUFFICIENT_TRANSISTORS"
-  | "USER_REJECTED"
-  | "INSUFFICIENT_FUNDS"
   | "ABORTED"
   | "NETLIST_REJECTED"
   | "CLOSURE_TOO_LARGE"
@@ -76,14 +74,6 @@ const COPY: Record<ChainErrorCode, { message: string; retryable: boolean }> = {
   INSUFFICIENT_TRANSISTORS: {
     message:
       "Your wallet holds too few NAND or LATCH transistors on this processor. Mint more, then tape out again.",
-    retryable: false,
-  },
-  USER_REJECTED: {
-    message: "You rejected the request in your wallet. Nothing was sent.",
-    retryable: true,
-  },
-  INSUFFICIENT_FUNDS: {
-    message: "Your wallet does not have enough OKB for the fee plus gas.",
     retryable: false,
   },
   ABORTED: {
@@ -150,17 +140,13 @@ const CUSTOM_ERRORS: ReadonlyMap<
   ["0x7e273289", { name: "ERC721NonexistentToken", code: "CIRCUIT_NOT_FOUND" }],
 ]);
 
+/** Names of DOM and viem transport errors a read can end with. Wallet errors are left to the wallet's explainer. */
 const ERROR_NAME_CODES: ReadonlyMap<string, ChainErrorCode> = new Map([
-  ["UserRejectedRequestError", "USER_REJECTED"],
   ["AbortError", "ABORTED"],
   ["TimeoutError", "RPC_TIMEOUT"],
-  ["InsufficientFundsError", "INSUFFICIENT_FUNDS"],
-  ["ChainMismatchError", "WRONG_CHAIN"],
   ["HttpRequestError", "RPC_UNAVAILABLE"],
 ]);
 
-/** EIP-1193 "user rejected request". */
-const USER_REJECTED_RPC_CODE = 4001;
 const MAX_CAUSE_DEPTH = 8;
 
 /** A failed chain read or write, classified at the point of failure. */
@@ -187,8 +173,12 @@ export class TapeoutChainError extends Error {
 }
 
 /**
- * Turns any failure from a chain read, a wallet or viem into a code, user-facing copy and a
- * retry hint. Structured signals (error classes, EIP-1193 codes, revert data) win over text.
+ * Turns a failed chain read or simulation (a TapeoutChainError from the reader or the publish core,
+ * or a viem, fetch or DOM error from a read) into a code, user-facing copy and a retry hint.
+ * Structured signals (error classes, revert data) win over text. Wallet failures, such as a
+ * declined prompt or a wallet on another chain, are not chain failures: explain them with
+ * explainWalletError in apps/web/lib/wallet.ts, which is the one place their copy lives. Here
+ * they come out as UNKNOWN.
  */
 export function explainChainError(error: unknown): ChainErrorExplanation {
   const { code, reason } = classifyError(error);
@@ -300,7 +290,6 @@ function classifyStructured(node: unknown): Classification | undefined {
   if (node instanceof TapeoutChainError)
     return { code: node.code, reason: node.revertReason };
   if (!isRecord(node)) return undefined;
-  if (node.code === USER_REJECTED_RPC_CODE) return { code: "USER_REJECTED" };
   const byName =
     typeof node.name === "string" ? ERROR_NAME_CODES.get(node.name) : undefined;
   if (byName) return { code: byName };
@@ -329,14 +318,8 @@ function classifyStructured(node: unknown): Classification | undefined {
 }
 
 const TEXT_PATTERNS: ReadonlyArray<[RegExp, ChainErrorCode]> = [
-  [/user rejected|user denied|rejected the request/i, "USER_REJECTED"],
-  [/insufficient funds/i, "INSUFFICIENT_FUNDS"],
   [/timed? ?out|timeout/i, "RPC_TIMEOUT"],
   [/abort/i, "ABORTED"],
-  [
-    /chain ?mismatch|wrong chain|does not match the target chain/i,
-    "WRONG_CHAIN",
-  ],
   [
     /fetch failed|failed to fetch|network ?error|ECONNREFUSED|ENOTFOUND|ECONNRESET|HTTP request failed/i,
     "RPC_UNAVAILABLE",

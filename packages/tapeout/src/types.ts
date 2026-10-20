@@ -84,11 +84,21 @@ export interface BeatResult {
 }
 
 /**
+ * Where a chain result came from. "x-layer" is X Layer itself, through public RPCs. "local-fork" is
+ * a loopback or private-network node, such as an anvil fork of X Layer, which a reader only uses
+ * when its caller passes allowLocalFork. A fork answers with chain id 196 too, so this is the only
+ * thing that tells its results apart, and they must never be shown as X Layer's.
+ */
+export type ChainNetwork = "x-layer" | "local-fork";
+
+/**
  * One `eval` read from the chain, with everything a reviewer needs to repeat it:
  * the exact calldata, the processor, the block it ran at and how long it took.
  */
 export interface ChainEvaluation {
   chainId: number;
+  /** Set on every evaluation a reader returns; a value built by hand may leave it out. */
+  network?: ChainNetwork;
   cpu: Address;
   id: bigint;
   inputs: Bit[];

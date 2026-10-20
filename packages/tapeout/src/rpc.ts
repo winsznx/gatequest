@@ -199,7 +199,7 @@ function failed(error: TapeoutChainError, overloaded = false): Attempt {
 }
 
 /** Waits `ms`, or rejects with ABORTED as soon as the caller's signal fires. */
-function pause(
+export function pause(
   ms: number,
   method: string,
   signal: AbortSignal | undefined,

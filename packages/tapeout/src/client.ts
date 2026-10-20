@@ -3,6 +3,7 @@ import { circuitsAbi, factoryAbi, X_LAYER } from "./chain";
 import { decodeNetlist } from "./codec";
 import { TapeoutChainError } from "./errors";
 import { MAX_PINS } from "./limits";
+import { isLocalHostname } from "./local-network";
 import { packBits, unpackBits } from "./packing";
 import { refKey, refLabel } from "./ref-key";
 import {
@@ -15,6 +16,7 @@ import type {
   Address,
   Bit,
   ChainEvaluation,
+  ChainNetwork,
   CircuitInfo,
   CircuitRef,
   CircuitResolver,
@@ -29,6 +31,11 @@ export interface EvaluateOptions {
   signal?: AbortSignal;
   /** Timeout of each request attempt; defaults to the reader's. */
   timeoutMs?: number;
+  /**
+   * Runs every eval at this block instead of the latest one, so a reader can look at the block a
+   * transaction landed in. A node that does not have the block yet refuses the read.
+   */
+  blockNumber?: bigint;
 }
 
 export interface TapeoutReaderOptions {
@@ -38,6 +45,13 @@ export interface TapeoutReaderOptions {
   rpcUrl?: string;
   /** Timeout of each request attempt, in milliseconds. */
   timeoutMs?: number;
+  /**
+   * Accepts loopback and private-network endpoints, such as an anvil fork of X Layer. They are
+   * refused by default: a fork answers eth_chainId with 196 too, so without this nothing would
+   * keep its results from being shown as X Layer's. Everything read through a session that has
+   * one is marked network "local-fork".
+   */
+  allowLocalFork?: boolean;
 }
 
 export interface CircuitClosure {
@@ -164,10 +178,55 @@ interface EvalBatch {
   latencyMs: number;
 }
 
+/**
+ * JSON-RPC methods a ChainSession sends on behalf of code outside the reader. All are reads; a
+ * session cannot sign or broadcast anything.
+ */
+export type ReadMethod =
+  | "eth_blockNumber"
+  | "eth_call"
+  | "eth_estimateGas"
+  | "eth_gasPrice"
+  | "eth_getCode"
+  | "eth_getStorageAt"
+  | "eth_getTransactionByHash"
+  | "eth_getTransactionReceipt";
+
+export interface ChainSessionOptions extends TapeoutReaderOptions {
+  /** Cancels every request of the session, the reader's included. */
+  signal?: AbortSignal;
+}
+
+/**
+ * A reader plus raw reads over the same endpoints, for the calls the reader has no method for
+ * (eth_call with a state override, eth_estimateGas, receipts). A raw read takes the same path as
+ * the reader's own: endpoints in order, retries while one is overloaded, and the eth_chainId check
+ * before anything an endpoint returns is used. The package exports only `createTapeoutReader`.
+ */
+export interface ChainSession {
+  reader: TapeoutReader;
+  /** "local-fork" when any endpoint is a loopback or private-network address. */
+  network: ChainNetwork;
+  request(
+    method: ReadMethod,
+    params: readonly unknown[],
+    options?: { signal?: AbortSignal; timeoutMs?: number },
+  ): Promise<unknown>;
+}
+
 export function createTapeoutReader(
   options: TapeoutReaderOptions = {},
 ): TapeoutReader {
+  return createChainSession(options).reader;
+}
+
+export function createChainSession(
+  options: ChainSessionOptions = {},
+): ChainSession {
   const rpcUrls = endpointUrls(options);
+  const network: ChainNetwork = rpcUrls.some(isLocalEndpoint)
+    ? "local-fork"
+    : "x-layer";
   const defaultTimeoutMs = options.timeoutMs ?? DEFAULT_RPC_TIMEOUT_MS;
   assertTimeout(defaultTimeoutMs);
 
@@ -181,7 +240,10 @@ export function createTapeoutReader(
   ): RpcCallOptions => {
     const timeoutMs = overrides.timeoutMs ?? defaultTimeoutMs;
     assertTimeout(timeoutMs);
-    return { signal: overrides.signal, timeoutMs };
+    return {
+      signal: eitherSignal(options.signal, overrides.signal),
+      timeoutMs,
+    };
   };
 
   const ensureChain = async ({ url, call }: Endpoint): Promise<void> => {
@@ -254,8 +316,9 @@ export function createTapeoutReader(
     cpu: Address,
     data: Hex,
     what: string,
+    block?: bigint,
   ): Promise<Hex> => {
-    const result = await ethCall(endpoint, cpu, data);
+    const result = await ethCall(endpoint, cpu, data, block);
     if (result === "0x") {
       throw new TapeoutChainError(
         "CIRCUIT_NOT_FOUND",
@@ -268,13 +331,20 @@ export function createTapeoutReader(
   const readCircuitInfo = async (
     ref: CircuitRef,
     endpoint: Endpoint,
+    block?: bigint,
   ): Promise<CircuitInfo> => {
     const data = encodeFunctionData({
       abi: circuitsAbi,
       functionName: "circuitInfo",
       args: [ref.id],
     });
-    const result = await processorCall(endpoint, ref.cpu, data, "circuitInfo");
+    const result = await processorCall(
+      endpoint,
+      ref.cpu,
+      data,
+      "circuitInfo",
+      block,
+    );
     const [nIn, nOut, nState, gateCount] = decodeResult("circuitInfo", () =>
       decodeFunctionResult({
         abi: circuitsAbi,
@@ -484,21 +554,22 @@ export function createTapeoutReader(
 
   /**
    * Evaluates `rows` in aggregate3 calls of at most MAX_EVALS_PER_CALL evals, one after another.
-   * The first call runs at the latest block and the others are pinned to the block it reported, so
-   * every row is read at one block. When the gas cap refuses a call, it and every later call are
-   * cut to half its size.
+   * The first call runs at `pinnedBlock`, or at the latest block when there is none, and the others
+   * at the block it reported, so every row is read at one block. When the gas cap refuses a call,
+   * it and every later call are cut to half its size.
    */
   const evalBatches = async (
     ref: CircuitRef,
     rows: readonly PreparedRow[],
     endpoint: Endpoint,
+    pinnedBlock: bigint | undefined,
   ): Promise<EvalBatch[]> => {
     const batches: EvalBatch[] = [];
     let size = MAX_EVALS_PER_CALL;
     let start = 0;
     while (start < rows.length) {
       const batch = rows.slice(start, start + size);
-      const block = batches[0]?.blockNumber;
+      const block = pinnedBlock ?? batches[0]?.blockNumber;
       try {
         batches.push(await aggregateEvals(ref, batch, block, endpoint));
         start += batch.length;
@@ -533,12 +604,13 @@ export function createTapeoutReader(
       return { inputs, packedInput, calldata };
     });
 
+    const { blockNumber } = evaluateOptions;
     const { info, batches } = await withEndpoint(call, async (endpoint) => {
       const [infoResult, batchesResult] = await Promise.allSettled([
         knownNOut === undefined
-          ? readCircuitInfo(ref, endpoint)
+          ? readCircuitInfo(ref, endpoint, blockNumber)
           : Promise.resolve(undefined),
-        evalBatches(ref, prepared, endpoint),
+        evalBatches(ref, prepared, endpoint, blockNumber),
       ]);
       if (infoResult.status === "rejected") throw infoResult.reason;
       if (batchesResult.status === "rejected") throw batchesResult.reason;
@@ -551,7 +623,9 @@ export function createTapeoutReader(
         "UNKNOWN",
         `no output count for ${refLabel(ref)}`,
       );
-    return batches.flatMap((batch) => decodeEvaluations(ref, batch, nOut));
+    return batches.flatMap((batch) =>
+      decodeEvaluations(ref, batch, nOut, network),
+    );
   };
 
   /** The lowercased addresses among `cpus` that the factory has registered. */
@@ -637,7 +711,7 @@ export function createTapeoutReader(
     return { root, resolve: (target) => circuits.get(refKey(target)), refs };
   };
 
-  return {
+  const reader: TapeoutReader = {
     getBlockNumber: () => {
       const call = callOptions();
       return withEndpoint(call, async ({ url }) =>
@@ -694,12 +768,33 @@ export function createTapeoutReader(
     loadClosure: (ref, closureOptions) =>
       loadClosure(ref, closureOptions?.maxCircuits ?? DEFAULT_MAX_CIRCUITS),
   };
+
+  return {
+    reader,
+    network,
+    request: (method, params, requestOptions) => {
+      const call = callOptions(requestOptions);
+      return withEndpoint(call, ({ url }) =>
+        rpcRequest(url, method, params, call),
+      );
+    },
+  };
+}
+
+function eitherSignal(
+  first: AbortSignal | undefined,
+  second: AbortSignal | undefined,
+): AbortSignal | undefined {
+  if (first === undefined) return second;
+  if (second === undefined) return first;
+  return AbortSignal.any([first, second]);
 }
 
 function decodeEvaluations(
   ref: CircuitRef,
   batch: EvalBatch,
   nOut: number,
+  network: ChainNetwork,
 ): ChainEvaluation[] {
   const expectedBytes = Math.ceil(nOut / 8);
   return batch.rows.map((row, index): ChainEvaluation => {
@@ -726,6 +821,7 @@ function decodeEvaluations(
     }
     return {
       chainId: X_LAYER.chainId,
+      network,
       cpu: ref.cpu,
       id: ref.id,
       inputs: row.inputs,
@@ -754,7 +850,27 @@ function endpointUrls(options: TapeoutReaderOptions): string[] {
   if (urls.length === 0) {
     throw new RangeError("rpcUrls must list at least one endpoint");
   }
+  for (const url of urls) {
+    if (!isHttpUrl(url)) {
+      throw new RangeError(`RPC endpoint "${url}" is not an http or https URL`);
+    }
+    if (isLocalEndpoint(url) && options.allowLocalFork !== true) {
+      throw new RangeError(
+        `RPC endpoint ${url} is a loopback or private-network address. A local node such as an anvil fork answers as chain 196 too, so pass allowLocalFork to read from it; its results are then marked as a local fork's, never as X Layer's.`,
+      );
+    }
+  }
   return urls;
+}
+
+function isHttpUrl(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:";
+}
+
+function isLocalEndpoint(url: string): boolean {
+  return isLocalHostname(new URL(url).hostname);
 }
 
 /**
@@ -779,7 +895,8 @@ function isOutOfGas(error: unknown): boolean {
   );
 }
 
-function decodeResult<T>(what: string, decode: () => T): T {
+/** Runs a viem decode, turning its failure into a TapeoutChainError that names the result. */
+export function decodeResult<T>(what: string, decode: () => T): T {
   try {
     return decode();
   } catch (cause) {
@@ -792,7 +909,8 @@ function decodeResult<T>(what: string, decode: () => T): T {
   }
 }
 
-function quantity(value: unknown, method: string): bigint {
+/** A JSON-RPC hex quantity as a bigint; anything else is an RPC_ERROR naming `method`. */
+export function quantity(value: unknown, method: string): bigint {
   if (typeof value !== "string" || !/^0x[0-9a-fA-F]+$/.test(value)) {
     throw new TapeoutChainError(
       "RPC_ERROR",
