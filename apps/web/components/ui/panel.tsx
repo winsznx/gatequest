@@ -13,7 +13,10 @@ export interface PanelProps
   bodyClassName?: string;
 }
 
-/** A plain bordered surface. No shadow: panels rest, only lifted things cast one. */
+/**
+ * A plain bordered surface. No shadow: panels rest, only lifted things cast one. A panel
+ * with a text title is a region named by it, so assistive tech can jump between panels.
+ */
 export function Panel({
   title,
   titleAs: Heading = "h2",
@@ -28,6 +31,7 @@ export function Panel({
   const hasHeader = title !== undefined || actions !== undefined;
   return (
     <section
+      aria-label={typeof title === "string" ? title : undefined}
       className={cx(
         "min-w-0 rounded-panel border border-rule text-ink",
         tone === "paper" ? "bg-paper" : "bg-tray",

@@ -13,7 +13,7 @@ export default function EditorStyleguidePage(): ReactElement {
     <>
       <StyleguideNav current="/styleguide/editor" />
       <div className="page-width py-12 md:py-16">
-        <header className="max-w-prose">
+        <header className="max-w-measure">
           <h1 className="text-h1 md:text-h1-lg">Circuit editor</h1>
           <p className="mt-4 text-graphite">
             Example editor for design review. It wires the Mission 1 starter

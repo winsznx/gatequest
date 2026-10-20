@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
-import type { ReactElement } from "react";
+import { type ReactElement, Suspense } from "react";
+import { RouteFocus } from "@/components/site/route-focus";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SkipLink } from "@/components/site/skip-link";
 import { THEME_INIT_SCRIPT } from "@/components/site/theme";
 import "./globals.css";
+import "@/components/machine/machine-scene.css";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -52,6 +54,10 @@ export default function RootLayout({
           {children}
         </main>
         <SiteFooter />
+        {/* usePathname suspends on routes with unknown params under Cache Components. */}
+        <Suspense fallback={null}>
+          <RouteFocus />
+        </Suspense>
       </body>
     </html>
   );

@@ -16,6 +16,7 @@ import {
   nextNodeId,
   nodeLabel,
   pinDirection,
+  pinKey,
   pinsOf,
 } from "@gatequest/logic";
 import { nextFreeSlot } from "./editor-geometry";
@@ -177,6 +178,102 @@ export function sourceOptions(circuit: Circuit, input: PinRef): PinRef[] {
   );
   if (existing && !options.some((source) => samePin(source, existing.from))) {
     options.unshift(existing.from);
+  }
+  return options;
+}
+
+function hasRepeats(ids: readonly string[]): boolean {
+  return new Set(ids).size !== ids.length;
+}
+
+function append<V>(map: Map<string, V[]>, key: string, value: V): void {
+  const list = map.get(key);
+  if (list === undefined) map.set(key, [value]);
+  else list.push(value);
+}
+
+/**
+ * sourceOptions for every input pin at once, keyed by pinKey. The list view needs one menu
+ * per gate input, and asking canConnect for each source of each pin rebuilds the circuit
+ * graph every time, which grows with the cube of the gate count. This builds the graph once
+ * and applies canConnect's rules from it: an output may drive an input unless it sits on the
+ * same part, or on a part the input's part already reaches (the wire would close a loop),
+ * or the pin keeps another driver once its own wire is replaced. Removing the wire into a
+ * part never changes what that part reaches, so one search per part serves all its pins.
+ * Circuits with repeated ids are invalid drafts whose graph canConnect reads differently, so
+ * they take the per-pin path.
+ */
+export function sourceOptionsByInput(circuit: Circuit): Map<string, PinRef[]> {
+  const inputs = circuit.nodes.flatMap((node) =>
+    pinsOf(node).inputs.map((pin): PinRef => ({ node: node.id, pin })),
+  );
+  const options = new Map<string, PinRef[]>();
+  if (
+    hasRepeats(circuit.nodes.map((node) => node.id)) ||
+    hasRepeats(circuit.wires.map((wire) => wire.id))
+  ) {
+    for (const input of inputs) {
+      const key = pinKey(input);
+      if (!options.has(key)) options.set(key, sourceOptions(circuit, input));
+    }
+    return options;
+  }
+
+  const nodes = new Map(circuit.nodes.map((node) => [node.id, node]));
+  const direction = (ref: PinRef): PinDirection | undefined => {
+    const node = nodes.get(ref.node);
+    return node ? pinDirection(node, ref.pin) : undefined;
+  };
+  /** Wires that carry a signal, by the input pin they drive. */
+  const drivers = new Map<string, Wire[]>();
+  /** The wire wireInto() picks for each input pin: the first one from an output. */
+  const current = new Map<string, Wire>();
+  const successors = new Map<NodeId, NodeId[]>();
+  for (const wire of circuit.wires) {
+    const fromOut = direction(wire.from) === "out";
+    const key = pinKey(wire.to);
+    if (fromOut && !current.has(key)) current.set(key, wire);
+    if (!fromOut || direction(wire.to) !== "in") continue;
+    append(drivers, key, wire);
+    append(successors, wire.from.node, wire.to.node);
+  }
+
+  const reached = new Map<NodeId, ReadonlySet<NodeId>>();
+  const reachedFrom = (start: NodeId): ReadonlySet<NodeId> => {
+    const known = reached.get(start);
+    if (known) return known;
+    const seen = new Set<NodeId>([start]);
+    const pending = [start];
+    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+      for (const next of successors.get(id) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        pending.push(next);
+      }
+    }
+    reached.set(start, seen);
+    return seen;
+  };
+
+  const sources = outputPins(circuit);
+  for (const input of inputs) {
+    const key = pinKey(input);
+    const existing = current.get(key);
+    const othersDriving = (drivers.get(key) ?? []).some(
+      (wire) => wire.id !== existing?.id,
+    );
+    const open =
+      direction(input) === "in" && !othersDriving
+        ? sources.filter(
+            (source) =>
+              source.node !== input.node &&
+              !reachedFrom(input.node).has(source.node),
+          )
+        : [];
+    if (existing && !open.some((source) => samePin(source, existing.from))) {
+      open.unshift(existing.from);
+    }
+    options.set(key, open);
   }
   return options;
 }

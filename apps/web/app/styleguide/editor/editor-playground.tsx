@@ -134,7 +134,7 @@ export function EditorPlayground(): ReactElement {
           </h2>
           <ExampleBadge />
         </div>
-        <p className="mt-1 max-w-prose text-meta text-graphite">
+        <p className="mt-1 max-w-measure text-meta text-graphite">
           Wire Sensor A and Sensor B through NAND gates so the gate opens only
           when both sensors are on.
         </p>
@@ -177,13 +177,13 @@ export function EditorPlayground(): ReactElement {
           </Button>
         </div>
         {withModule && (
-          <p className="mt-2 max-w-prose text-meta text-graphite">
+          <p className="mt-2 max-w-measure text-meta text-graphite">
             The example module is a local stand-in with a placeholder processor
             address. It was not read from X Layer.
           </p>
         )}
         {showIssues && (
-          <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-meta text-graphite">
+          <ul className="mt-3 max-w-measure list-disc space-y-1 pl-5 text-meta text-graphite">
             {issues.length === 0 ? (
               <li>No errors in this circuit.</li>
             ) : (

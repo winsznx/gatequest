@@ -12,10 +12,13 @@ import {
   type InputElement,
   notice,
   type OutputElement,
+  type PortRecord,
   type ScopeAnalysis,
   type ScopeModel,
+  type ScopeWiring,
   scopeLabel,
 } from "./analyse";
+import { capIssues, notListed } from "./issue-log";
 import { isJsonObject } from "./json";
 import { type LayoutOwner, layoutCircuit } from "./layout";
 import {
@@ -58,7 +61,7 @@ export const IMPORT_LIMITS = {
 } as const;
 
 type Selection =
-  | { ok: true; outputs: OutputElement[]; countIssues: ImportIssue[] }
+  | { ok: true; outputs: PortRecord[]; countIssues: ImportIssue[] }
   | { ok: false; issues: ImportIssue[] };
 
 interface Plan {
@@ -71,30 +74,50 @@ type Planned =
   | { ok: true; plan: Plan }
   | { ok: false; issues: ImportIssue[]; nandCount: number };
 
-/** One summary per scope, in file order, saying whether it can be imported and why not. */
+/**
+ * One summary per scope, in file order, saying whether it can be imported and why not. It
+ * never throws: a scope the importer can't make sense of is listed with the reason.
+ */
 export function listScopes(project: CvProject): CvScopeSummary[] {
   return project.scopes.map((scope) => {
-    const analysis = analyseScope(project, scope);
-    const reasons = analysis.outcome.ok
-      ? importableReasons(scope, analysis.outcome.model)
-      : analysis.outcome.issues;
-    return {
-      id: scope.id,
-      name: scope.name,
-      elements: analysis.elements,
-      inputs: analysis.inputPorts,
-      outputs: analysis.outputPorts,
-      unsupported: analysis.unsupported,
-      supported: reasons.length === 0,
-      reasons,
-    };
+    try {
+      return summarise(project, scope);
+    } catch (thrown) {
+      return {
+        id: scope.id,
+        name: scope.name,
+        elements: [],
+        inputs: [],
+        outputs: [],
+        unsupported: [],
+        supported: false,
+        reasons: [internalError(thrown)],
+      };
+    }
   });
+}
+
+function summarise(project: CvProject, scope: CvScope): CvScopeSummary {
+  const analysis = analyseScope(project, scope);
+  const reasons = analysis.outcome.ok
+    ? importableReasons(scope, analysis.outcome.wiring)
+    : analysis.outcome.issues;
+  return {
+    id: scope.id,
+    name: scope.name,
+    elements: analysis.elements,
+    inputs: analysis.inputPorts,
+    outputs: analysis.outputPorts,
+    unsupported: analysis.unsupported,
+    supported: reasons.length === 0,
+    reasons,
+  };
 }
 
 /**
  * Imports the logic cone of the selected outputs of one scope as a NAND-only circuit, then
  * checks it: a gate-level evaluation of the CircuitVerse netlist and logic.evaluate of the
- * lowered circuit must agree on every input row, or nothing is imported.
+ * lowered circuit must agree on every input row, or nothing is imported. It never throws.
  */
 export function importScope(
   project: CvProject,
@@ -110,39 +133,54 @@ export function importScope(
       ),
     ]);
   }
+  try {
+    return importFrom(project, scope, options);
+  } catch (thrown) {
+    return rejected(emptyReport({ id: scope.id, name: scope.name }), [
+      internalError(thrown),
+    ]);
+  }
+}
 
+function importFrom(
+  project: CvProject,
+  scope: CvScope,
+  options: ImportOptions,
+): ImportResult {
   const analysis = analyseScope(project, scope);
   const report = scopeReport(analysis);
   if (!analysis.outcome.ok) {
     return rejected(report, analysis.outcome.issues, analysis.notices);
   }
-  const { model } = analysis.outcome;
-  const testbench = replayScopeTestbench(scope, model);
+  const { wiring } = analysis.outcome;
+  const testbench = replayScopeTestbench(scope, wiring);
   const notices = [...analysis.notices, ...testbench.notices];
   report.testbench = testbench.summary;
 
-  const selection = selectOutputs(scope, model, options.outputs);
+  const selection = selectOutputs(scope, wiring, options.outputs);
   if (!selection.ok) return rejected(report, selection.issues, notices);
-  const planned = planSelection(
-    model,
-    selection.outputs,
-    selection.countIssues,
-  );
+  const resolved = wiring.cone(selection.outputs.map((output) => output.sid));
+  if (!resolved.ok) return rejected(report, resolved.issues, notices);
+  const { model } = resolved;
+  const planned = planSelection(model, model.outputs, selection.countIssues);
   if (!planned.ok) {
     report.nandCount = planned.nandCount;
     return rejected(report, planned.issues, notices);
   }
   const { cone, order, records } = planned.plan;
-  report.selectedOutputs = selection.outputs.map((output) => output.index);
+  report.selectedOutputs = model.outputs.map((output) => output.index);
   report.nandCount = records.length;
-  notices.push(...leftOutNotices(model, cone));
+  notices.push(
+    ...leftOutNotices(wiring, cone),
+    ...wiring.outsideNotices(model),
+  );
 
-  const circuit = lowered(scope, model, cone, selection.outputs, records);
+  const circuit = lowered(scope, model, cone, model.outputs, records);
   report.inputs = cone.inputs.map((input, k) => port(input, k, inputNodeId(k)));
-  report.outputs = selection.outputs.map((output, k) =>
+  report.outputs = model.outputs.map((output, k) =>
     port(output, k, outputNodeId(k)),
   );
-  report.provenance = provenanceOf(model, cone, selection.outputs, records);
+  report.provenance = provenanceOf(model, cone, model.outputs, records);
 
   const invalid = validate(circuit).filter(
     (issue) => issue.severity === "error",
@@ -160,7 +198,7 @@ export function importScope(
     );
   }
 
-  report.truthTable = truthRows(circuit, cone, order, selection.outputs);
+  report.truthTable = truthRows(circuit, cone, order, model.outputs);
   const mismatchedRows = report.truthTable
     .filter(
       (row) => !row.circuitverse.every((bit, i) => bit === row.lowered[i]),
@@ -183,13 +221,13 @@ export function importScope(
       notices,
     );
   }
-  report.issues = notices;
+  report.issues = capIssues(notices);
   return { ok: true, circuit, report };
 }
 
 /**
  * Replays CircuitVerse testbench data, such as one entry of a `*-testdata.json` file, against
- * a scope. Only combinational testbenches can be replayed.
+ * a scope. Only combinational testbenches can be replayed. It never throws.
  */
 export function replayTestbench(
   project: CvProject,
@@ -208,6 +246,18 @@ export function replayTestbench(
       ],
     };
   }
+  try {
+    return replayIn(project, scope, testData);
+  } catch (thrown) {
+    return { ok: false, issues: [internalError(thrown)] };
+  }
+}
+
+function replayIn(
+  project: CvProject,
+  scope: CvScope,
+  testData: unknown,
+): TestbenchReplay {
   const analysis = analyseScope(project, scope);
   if (!analysis.outcome.ok)
     return { ok: false, issues: analysis.outcome.issues };
@@ -234,29 +284,79 @@ export function replayTestbench(
       ],
     };
   }
-  const outcome = replayTestData(analysis.outcome.model, parsed.data);
-  if (!outcome.ok) {
-    return {
-      ok: false,
-      issues: [loopIssue(gatesBySid(analysis.outcome.model, outcome.loop))],
-    };
+  const outcome = replayTestData(analysis.outcome.wiring, parsed.data);
+  if (outcome.ok) return outcome;
+  if (outcome.kind === "loop") {
+    return { ok: false, issues: [loopIssue(outcome.loop)] };
   }
-  return outcome;
+  if (outcome.kind === "blocked") {
+    return { ok: false, issues: outcome.issues };
+  }
+  return {
+    ok: false,
+    issues: [
+      error(
+        "TESTBENCH_INVALID",
+        `This testbench can't be replayed: ${outcome.reason}.`,
+      ),
+    ],
+  };
 }
 
-function importableReasons(scope: CvScope, model: ScopeModel): ImportIssue[] {
-  if (model.outputs.length === 0) return [noOutputs(scope)];
+/**
+ * Why no output of the scope can be imported on its own; empty when one can. Each output's
+ * cone is checked separately, and reasons are folded by code so a scope with hundreds of
+ * outputs that fail the same way gives one reason plus a count.
+ */
+function importableReasons(scope: CvScope, wiring: ScopeWiring): ImportIssue[] {
+  if (wiring.outputs.length === 0) return [noOutputs(scope)];
   const reasons: ImportIssue[] = [];
-  for (const output of model.outputs) {
-    const planned = planSelection(model, [output], []);
-    if (planned.ok) return [];
-    for (const issue of planned.issues) {
-      if (!reasons.some((reason) => reason.message === issue.message)) {
-        reasons.push(issue);
-      }
+  for (const output of wiring.outputs) {
+    const resolved = wiring.cone([output.sid]);
+    const issues = resolved.ok
+      ? planIssues(resolved.model, resolved.model.outputs)
+      : resolved.issues;
+    if (issues.length === 0) return [];
+    reasons.push(...issues);
+  }
+  return foldByCode(reasons);
+}
+
+function planIssues(
+  model: ScopeModel,
+  outputs: readonly OutputElement[],
+): ImportIssue[] {
+  const planned = planSelection(model, outputs, []);
+  return planned.ok ? [] : planned.issues;
+}
+
+/** The first issue of each code, then one line per code saying how many more there are. */
+function foldByCode(issues: readonly ImportIssue[]): ImportIssue[] {
+  const first = new Map<string, ImportIssue>();
+  const more = new Map<string, Set<string>>();
+  for (const issue of issues) {
+    const kept = first.get(issue.code);
+    if (kept === undefined) {
+      first.set(issue.code, issue);
+    } else if (kept.message !== issue.message) {
+      const messages = more.get(issue.code) ?? new Set<string>();
+      messages.add(issue.message);
+      more.set(issue.code, messages);
     }
   }
-  return reasons;
+  return [...first.values()].flatMap((issue) => {
+    const extra = more.get(issue.code)?.size ?? 0;
+    if (extra === 0) return [issue];
+    return [
+      issue,
+      {
+        code: issue.code,
+        severity: issue.severity,
+        message: notListed(extra),
+        unlisted: extra,
+      },
+    ];
+  });
 }
 
 /**
@@ -276,20 +376,29 @@ function planSelection(
   if (!ordered.ok) {
     return { ok: false, issues: [loopIssue(ordered.loop)], nandCount: 0 };
   }
+  // Lowering keeps at most one record per output that no final record reaches, so once it
+  // holds more than this many the circuit is too large whatever is dropped afterwards.
+  const recordLimit = CIRCUIT_LIMITS.nodes - cone.inputs.length;
   const records = lowerToNand(
     cone.inputs.map((input) => input.sid),
     outputs,
     ordered.order,
+    recordLimit,
   );
-  const parts = cone.inputs.length + outputs.length + records.length;
-  if (parts > CIRCUIT_LIMITS.nodes) {
+  const parts =
+    records === null
+      ? null
+      : cone.inputs.length + outputs.length + records.length;
+  if (records === null || parts === null || parts > CIRCUIT_LIMITS.nodes) {
     return {
       ok: false,
-      nandCount: records.length,
+      nandCount: records?.length ?? 0,
       issues: [
         error(
           "CIRCUIT_TOO_LARGE",
-          `This selection becomes ${count(records.length, "NAND gate")}, ${parts} parts in all, more than the ${CIRCUIT_LIMITS.nodes} the workshop holds. Choose outputs that need fewer gates.`,
+          records === null || parts === null
+            ? `This selection needs more than ${CIRCUIT_LIMITS.nodes} parts in all, counting inputs, outputs and NAND gates, which is more than the workshop holds. Choose outputs that need fewer gates.`
+            : `This selection becomes ${count(records.length, "NAND gate")}, ${parts} parts in all, more than the ${CIRCUIT_LIMITS.nodes} the workshop holds. Choose outputs that need fewer gates.`,
         ),
       ],
     };
@@ -299,10 +408,10 @@ function planSelection(
 
 function selectOutputs(
   scope: CvScope,
-  model: ScopeModel,
+  wiring: ScopeWiring,
   requested: readonly number[] | undefined,
 ): Selection {
-  const all = model.outputs;
+  const all = wiring.outputs;
   if (requested === undefined || requested.length === 0) {
     if (all.length === 0) return { ok: false, issues: [noOutputs(scope)] };
     const countIssues =
@@ -318,7 +427,7 @@ function selectOutputs(
   }
 
   const issues: ImportIssue[] = [];
-  const outputs: OutputElement[] = [];
+  const outputs: PortRecord[] = [];
   for (const [position, index] of requested.entries()) {
     const output = all.find((candidate) => candidate.index === index);
     if (output === undefined) {
@@ -387,11 +496,11 @@ function checkCone(
 
 function loopIssue(loop: readonly GateElement[]): ImportIssue {
   const [first] = loop;
-  return error(
-    "COMBINATIONAL_LOOP",
-    `${formatList(loop.map(describe))} feed each other in a loop, which makes a latch or an oscillator rather than combinational logic. Break the loop in CircuitVerse or choose another output.`,
-    first,
-  );
+  const message =
+    loop.length === 1 && first !== undefined
+      ? `${describe(first)} feeds its own input, which makes a latch or an oscillator rather than combinational logic. Break the loop in CircuitVerse or choose another output.`
+      : `${formatList(loop.map(describe))} feed each other in a loop, which makes a latch or an oscillator rather than combinational logic. Break the loop in CircuitVerse or choose another output.`;
+  return error("COMBINATIONAL_LOOP", message, first);
 }
 
 function noOutputs(scope: CvScope): ImportIssue {
@@ -401,9 +510,28 @@ function noOutputs(scope: CvScope): ImportIssue {
   );
 }
 
-function leftOutNotices(model: ScopeModel, cone: Cone): ImportIssue[] {
+/** "The importer stopped on something it didn't expect", naming what JavaScript threw. */
+function internalError(thrown: unknown): ImportIssue {
+  const detail =
+    thrown instanceof Error ? `${thrown.name}: ${thrown.message}` : "unknown";
+  return error(
+    "INTERNAL_ERROR",
+    `The importer stopped on something in this circuit it didn't expect (${detail}). Nothing was imported. This is an importer bug.`,
+  );
+}
+
+/** Inputs and gates that read cleanly but don't feed the selection; broken ones get their own notice. */
+function leftOutNotices(wiring: ScopeWiring, cone: Cone): ImportIssue[] {
   const notices: ImportIssue[] = [];
-  const inputs = model.inputs.filter((input) => !cone.inputs.includes(input));
+  const unused = (
+    records: readonly PortRecord[],
+    used: readonly { sid: string }[],
+  ): PortRecord[] =>
+    records.filter(
+      (record) =>
+        record.fault === null && !used.some((item) => item.sid === record.sid),
+    );
+  const inputs = unused(wiring.inputs, cone.inputs);
   if (inputs.length > 0) {
     notices.push(
       notice(
@@ -412,16 +540,21 @@ function leftOutNotices(model: ScopeModel, cone: Cone): ImportIssue[] {
       ),
     );
   }
-  const gates = model.gates.filter((gate) => !cone.gates.includes(gate));
+  const gates = unused(wiring.gates, cone.gates);
   if (gates.length > 0) {
     notices.push(
       notice(
         "UNUSED_GATES",
-        `Left out ${formatList(gates.map(describe))} because ${gates.length === 1 ? "it doesn't" : "they don't"} feed the selected outputs.`,
+        `Left out ${formatList(gates.map((gate) => describe({ type: gateType(gate.sid), ...gate })))} because ${gates.length === 1 ? "it doesn't" : "they don't"} feed the selected outputs.`,
       ),
     );
   }
   return notices;
+}
+
+/** "AndGate" from "AndGate[3]". */
+function gateType(sid: string): string {
+  return sid.slice(0, sid.indexOf("["));
 }
 
 function lowered(
@@ -576,7 +709,7 @@ function truthRows(
 
 function replayScopeTestbench(
   scope: CvScope,
-  model: ScopeModel,
+  wiring: ScopeWiring,
 ): { summary: TestbenchSummary | null; notices: ImportIssue[] } {
   const saved = scope.data.testbenchData;
   const testData = isJsonObject(saved) ? saved.testData : undefined;
@@ -606,26 +739,35 @@ function replayScopeTestbench(
       ],
     };
   }
-  const outcome = replayTestData(model, parsed.data);
-  if (!outcome.ok) {
+  const outcome = replayTestData(wiring, parsed.data);
+  if (outcome.ok) {
+    return {
+      summary: { rows: outcome.rows, passed: outcome.passed },
+      notices: outcome.skipped,
+    };
+  }
+  if (outcome.kind === "loop") {
     return {
       summary: { rows: 0, passed: 0 },
       notices: [
         notice(
           "TESTBENCH_SKIPPED",
-          `The scope's testbench wasn't replayed because ${formatList(outcome.loop)} form a feedback loop.`,
+          `The scope's testbench wasn't replayed because ${formatList(outcome.loop.map((gate) => gate.sid))} form a feedback loop.`,
         ),
       ],
     };
   }
   return {
-    summary: { rows: outcome.rows, passed: outcome.passed },
-    notices: outcome.skipped,
+    summary: null,
+    notices: [
+      notice(
+        "TESTBENCH_SKIPPED",
+        outcome.kind === "blocked"
+          ? "The scope's testbench wasn't replayed because the outputs it checks depend on parts that can't be imported."
+          : `The scope's testbench wasn't replayed because ${outcome.reason}.`,
+      ),
+    ],
   };
-}
-
-function gatesBySid(model: ScopeModel, sids: readonly string[]): GateElement[] {
-  return model.gates.filter((gate) => sids.includes(gate.sid));
 }
 
 function scopeReport(analysis: ScopeAnalysis): ImportReport {
@@ -662,5 +804,8 @@ function rejected(
   errors: readonly ImportIssue[],
   notices: readonly ImportIssue[] = [],
 ): ImportResult {
-  return { ok: false, report: { ...report, issues: [...errors, ...notices] } };
+  return {
+    ok: false,
+    report: { ...report, issues: capIssues([...errors, ...notices]) },
+  };
 }

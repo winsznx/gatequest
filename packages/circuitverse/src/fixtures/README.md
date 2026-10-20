@@ -30,6 +30,14 @@ What each one exercises:
 - `sequential-circuitdata.json`: one scope with TflipFlop, JKflipFlop, SRflipFlop, DflipFlop, Dlatch and Clock. The importer must refuse it.
 - `misc-circuitdata.json`: ALU, Adder, Buffer, ControlledInverter, Splitter, TriState, Tunnel, TwoComplement and two identical ForceGate records that claim the same three nodes. The importer must refuse it.
 
+## cv-frontend-vue fixtures (MIT)
+
+| File | Upstream path at `009b690` | SHA-256 |
+|---|---|---|
+| `lights.json` | [`v1/src/simulator/spec/fixtures/editorPicks/lights.json`](https://github.com/CircuitVerse/cv-frontend-vue/blob/009b690c6db86a3c1e04aa2a0e855ccc8c373fce/v1/src/simulator/spec/fixtures/editorPicks/lights.json) | `eb4a07c805015eddb3fabecbe73db8b30f2675e5abfc6a3931b2f6572388c7a9` |
+
+- `lights.json`: an Editor's Pick project, downloaded on 2026-10-19. Its scope `7400` (id 42876822287) wires four independent NAND gates to Outputs `3`, `6`, `8` and `11`, and leaves the second input of `NandGate[3]` unwired. Outputs `3`, `6` and `8` import; `11` doesn't. The importer refuses the other four scopes: three hold Flag, SubCircuit or Clock and display elements, and `HELLO` has no outputs.
+
 ## GateQuest output (not CircuitVerse data)
 
 - `gates-circuitdata.cv`: `gates-circuitdata.json` re-serialized without whitespace (`json.dumps(data, separators=(",", ":"), ensure_ascii=False)`, no trailing newline), which for this file equals JavaScript `JSON.stringify(data)`, the bytes CircuitVerse's legacy Export writes. SHA-256 `f9dc5b8c17005b436cde7c20302399aef65039e7e438ee8d856a6b0d89896942`. It is derived from MIT-licensed data and stays under that license.

@@ -2,7 +2,7 @@ import { truthTable } from "@gatequest/logic";
 import { describe, expect, it } from "vitest";
 import { importScope } from "./import";
 import type { JsonObject } from "./json";
-import { buildNets, netSources } from "./nets";
+import { buildNets, netSources, survivingNodes } from "./nets";
 import type { ImportResult } from "./report";
 import { nodeAt, projectOf, testProject, testScope } from "./test-projects";
 
@@ -33,6 +33,35 @@ describe("buildNets", () => {
       dropped: nets.dropped,
       joined: nets.find(0) === nets.find(2),
     }).toEqual({ count: 2, dropped: [3], joined: true });
+  });
+});
+
+describe("survivingNodes, CircuitVerse's removeBugNodes", () => {
+  it("keeps the node that slides to the front when the first node is deleted", () => {
+    // #given two unclaimed pins at indexes 0 and 1, then a claimed pin
+    const types = [0, 1, 1];
+    const connections = [[], [2], [1]];
+    // #when the loader's cleanup is replayed
+    const alive = survivingNodes(types, connections, new Set([2]));
+    // #then node 0 is deleted and node 1, never looked at again, survives
+    expect(alive).toEqual([false, true, true]);
+  });
+
+  it("deletes every later unclaimed pin while the first node stays claimed", () => {
+    // #given a claimed pin first, then two unclaimed pins
+    const alive = survivingNodes([1, 0, 0], [[], [], []], new Set([0]));
+    // #then both strays go
+    expect(alive).toEqual([true, false, false]);
+  });
+
+  it("follows a cascade that deletes the first wire node", () => {
+    // #given wire node 0 hanging only off unclaimed pin 1, then unclaimed pin 2 and a claimed pin
+    const types = [2, 0, 0, 1];
+    const connections = [[1], [0], [], []];
+    // #when the cleanup is replayed
+    const alive = survivingNodes(types, connections, new Set([3]));
+    // #then deleting pin 1 takes wire node 0 with it, and pin 2 reaches the front and stays
+    expect(alive).toEqual([false, false, true, true]);
   });
 });
 
@@ -174,6 +203,50 @@ describe("wiring checks in importScope", () => {
     ).toEqual([
       "true Dropped 1 pin node that no element owns, as CircuitVerse does when it loads the file.",
     ]);
+  });
+
+  it("keeps a stray pin the loader skips, so it shorts the inputs it touches", () => {
+    // #given unclaimed pins at indexes 0 and 1, the second joined to both A and B, and Y = AND(A, B)
+    const scope = testScope();
+    scope.strayPin();
+    const stray = scope.strayPin();
+    const a = scope.input("A");
+    const b = scope.input("B");
+    scope.connect(stray, a);
+    scope.connect(stray, b);
+    scope.output("Y", scope.gate("AndGate", [a, b], { label: "AND" }));
+    // #when the scope is imported
+    const result = importOnly(scope.build());
+    // #then A and B drive one wire, as they do in CircuitVerse
+    expect(errors(result)).toEqual([
+      'CONTENTION: "A" (Input[0]) and "B" (Input[1]) drive the same wire into "AND" (AndGate[0]) input 1. CircuitVerse reports this as contention. Keep one driver per wire and export again.',
+    ]);
+  });
+
+  it("follows a kept stray pin from an input to an output", () => {
+    // #given unclaimed pins at indexes 0 and 1, the second joining A to Y's unwired pin
+    const scope = testScope();
+    scope.strayPin();
+    const stray = scope.strayPin();
+    const a = scope.input("A");
+    const yPin = scope.nodeCount();
+    scope.output("Y", null);
+    scope.connect(stray, a);
+    scope.connect(stray, yPin);
+    // #when the scope is imported
+    const result = importOnly(scope.build());
+    // #then Y follows A, and the report says which node it kept and which it dropped
+    expect({
+      table: result.ok
+        ? truthTable(result.circuit).map((row) => row.outputs)
+        : errors(result),
+      notices: result.report.issues
+        .filter((issue) => issue.severity === "notice")
+        .map((issue) => issue.code),
+    }).toEqual({
+      table: [[0], [1]],
+      notices: ["DROPPED_NODES", "STRAY_NODE_KEPT"],
+    });
   });
 
   it("counts the nets of the scope's wiring", () => {

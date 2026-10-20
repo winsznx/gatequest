@@ -198,4 +198,19 @@ describe("parseCvFile", () => {
     // #then it is refused before parsing
     expect(result.ok ? null : result.code).toBe("FILE_TOO_LARGE");
   });
+
+  it("measures text in UTF-8 bytes, so text and bytes of one file get one verdict", () => {
+    // #given text with fewer characters than the limit but more UTF-8 bytes (3 per character)
+    const text = "中".repeat(Math.floor(MAX_FILE_BYTES / 3) + 1);
+    const bytes = new TextEncoder().encode(text);
+    // #when it is parsed as text and as bytes
+    const verdicts = [parseCvFile(text), parseCvFile(bytes)].map((result) =>
+      result.ok ? "read" : `${result.code}: ${result.message}`,
+    );
+    // #then both are refused with the same size
+    expect(verdicts).toEqual([
+      "FILE_TOO_LARGE: This file is 32.0 MB. The importer reads files up to 32 MB, and CircuitVerse projects are usually far smaller.",
+      "FILE_TOO_LARGE: This file is 32.0 MB. The importer reads files up to 32 MB, and CircuitVerse projects are usually far smaller.",
+    ]);
+  });
 });

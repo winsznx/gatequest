@@ -368,3 +368,38 @@ export function zoomViewBox(view: Rect, factor: number, anchor?: Point): Rect {
 export function panViewBox(view: Rect, dx: number, dy: number): Rect {
   return { ...view, x: view.x + dx, y: view.y + dy };
 }
+
+export type OffViewSide = "left" | "right" | "above" | "below";
+
+/** Which way a part lies when none of its footprint is in `view`; null when any of it shows. */
+export function offViewSide(footprint: Rect, view: Rect): OffViewSide | null {
+  if (rectsIntersect(footprint, view)) return null;
+  if (footprint.x >= rightEdge(view)) return "right";
+  if (rightEdge(footprint) <= view.x) return "left";
+  return footprint.y >= view.y + view.height ? "below" : "above";
+}
+
+const SIDE_WORDS: Record<OffViewSide, string> = {
+  left: "off to the left",
+  right: "off to the right",
+  above: "above the view",
+  below: "below the view",
+};
+
+/** "Gate is off to the right.", "Sensor A and Sensor B are above the view." */
+export function offViewSentence(
+  parts: readonly { label: string; side: OffViewSide }[],
+): string {
+  const sides = [...new Set(parts.map((part) => part.side))];
+  const clauses = sides.map((side) => {
+    const labels = parts
+      .filter((part) => part.side === side)
+      .map((part) => part.label);
+    const names =
+      labels.length === 1
+        ? (labels[0] ?? "")
+        : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+    return `${names} ${labels.length === 1 ? "is" : "are"} ${SIDE_WORDS[side]}`;
+  });
+  return `${clauses.join(", and ")}.`;
+}

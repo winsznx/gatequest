@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { cx } from "@/components/ui/class-names";
+import { sentenceCase } from "./format";
 import { ModuleChip } from "./module-chip";
 import { styles } from "./scene-styles";
 import type { BayContents } from "./types";
@@ -9,11 +10,22 @@ interface LogicBayProps {
   /** actuation() reported no signal: the bay lights its amber lamp. */
   noSignal: boolean;
   onActivate?: () => void;
+  /** What pressing the bay does, said after what it holds. */
+  actionLabel?: string;
 }
 
 function gateWords(count: number): string {
   if (count === 0) return "no gates";
   return count === 1 ? "1 gate" : `${count} gates`;
+}
+
+/** "your draft, 2 gates" or "imported circuit, 5 gates", lower case to sit in a sentence. */
+function loosePartsWords(contents: {
+  kind: "draft" | "imported";
+  gateCount: number;
+}): string {
+  const what = contents.kind === "draft" ? "your draft" : "imported circuit";
+  return `${what}, ${gateWords(contents.gateCount)}`;
 }
 
 export function bayDescription(
@@ -23,9 +35,9 @@ export function bayDescription(
   const inside =
     contents.kind === "empty"
       ? "no logic installed"
-      : contents.kind === "draft"
-        ? `your draft, ${gateWords(contents.gateCount)}`
-        : `${contents.chip.label} module #${contents.chip.circuitId} installed`;
+      : contents.kind === "module"
+        ? `${contents.chip.label} module #${contents.chip.circuitId} installed`
+        : loosePartsWords(contents);
   return `Logic bay: ${inside}${noSignal ? ", no signal" : ""}`;
 }
 
@@ -116,13 +128,17 @@ export function LogicBay({
   contents,
   noSignal,
   onActivate,
+  actionLabel,
 }: LogicBayProps): ReactElement {
+  // The caption is short enough for the bay at 375px; the accessible name says it in full.
   const caption =
     contents.kind === "empty"
       ? "No logic installed"
-      : contents.kind === "draft"
-        ? `Your draft, ${gateWords(contents.gateCount)}`
-        : null;
+      : contents.kind === "module"
+        ? null
+        : contents.kind === "draft"
+          ? sentenceCase(loosePartsWords(contents))
+          : `Imported, ${gateWords(contents.gateCount)}`;
 
   const body = (
     <span className="flex h-[6.6em] flex-col items-center gap-[0.3em] rounded-[0.5em] border-[1.5px] border-ink px-[0.5em] pt-[0.45em] pb-[0.5em] [background:linear-gradient(var(--glass),var(--glass)),var(--paper)]">
@@ -143,7 +159,7 @@ export function LogicBay({
       </span>
       <span className="flex w-full flex-1 items-center justify-center">
         {contents.kind === "empty" ? <EmptySocket /> : null}
-        {contents.kind === "draft" ? (
+        {contents.kind === "draft" || contents.kind === "imported" ? (
           <DraftBoard gateCount={contents.gateCount} />
         ) : null}
         {contents.kind === "module" ? (
@@ -168,7 +184,11 @@ export function LogicBay({
       <button
         type="button"
         onClick={onActivate}
-        aria-label={bayDescription(contents, noSignal)}
+        aria-label={
+          actionLabel
+            ? `${bayDescription(contents, noSignal)}. ${actionLabel}`
+            : bayDescription(contents, noSignal)
+        }
         className={cx(
           frame,
           "cursor-pointer transition-[translate] duration-150 hover:-translate-y-px",

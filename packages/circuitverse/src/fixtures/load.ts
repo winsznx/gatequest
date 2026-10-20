@@ -30,3 +30,5 @@ export const HALF_ADDER_SCOPE = "98622262167";
 export const FULL_ADDER_SCOPE = "69980799589";
 export const SEQUENTIAL_SCOPE = "81140742990";
 export const MISC_SCOPE = "60033074305";
+/** Scope "7400" of cv-frontend-vue's lights.json Editor's Pick. */
+export const LIGHTS_7400_SCOPE = "42876822287";

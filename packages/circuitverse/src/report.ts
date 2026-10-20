@@ -21,7 +21,10 @@ export interface CvProject {
 }
 
 export interface CvScope {
-  /** The scope id as a decimal string. Files store it as a JSON number; SubCircuit records refer to it as a string. */
+  /**
+   * The scope id as a decimal string. Files store it as a JSON number; SubCircuit records refer
+   * to it as a string. Unique within a project: a repeated or missing id becomes "scope-<position>".
+   */
   readonly id: string;
   readonly name: string;
   /** The scope object exactly as parsed from the file. */
@@ -68,17 +71,25 @@ export type ImportIssueCode =
   | "VERIFICATION_FAILED"
   | "TESTBENCH_INVALID"
   | "TESTBENCH_SEQUENTIAL"
+  /** CircuitVerse's editor would join wires the file keeps apart (see geometry.ts). */
+  | "AMBIGUOUS_WIRING"
+  /** The importer threw on input it didn't expect; reported instead of crashing the caller. */
+  | "INTERNAL_ERROR"
   // Notices: the import goes ahead and says what it left out.
   | "ANNOTATIONS_IGNORED"
   | "IGNORED_KEY"
   | "DROPPED_NODES"
+  | "STRAY_NODE_KEPT"
   | "UNUSED_INPUTS"
   | "UNUSED_GATES"
   | "TESTBENCH_SKIPPED";
 
 export interface ImportIssue {
   code: ImportIssueCode;
-  /** Errors block the import; notices only say what the importer left out. */
+  /**
+   * Errors block the import; notices only say what the importer left out. A problem in a part
+   * the selected outputs don't use is a notice that keeps its error code.
+   */
   severity: "error" | "notice";
   /** Human copy that names the CircuitVerse element and says what to do. */
   message: string;
@@ -87,6 +98,8 @@ export interface ImportIssue {
   elementLabel?: string | null;
   /** Position of the element in its scope array, so `AndGate[0]` is index 0. */
   elementIndex?: number;
+  /** Set only on the line that sums up issues of this code left out of a long list: how many. */
+  unlisted?: number;
 }
 
 export interface ElementCount {
@@ -208,7 +221,11 @@ export type ImportResult =
 export interface TestbenchFailure {
   group: string;
   row: number;
-  expected: Bit[];
+  /**
+   * The saved values as the file holds them. CircuitVerse compares them as text with the
+   * output's "0" or "1", so only the strings "0" and "1" can ever pass; null where a value is missing.
+   */
+  expected: (string | number | null)[];
   actual: Bit[];
 }
 

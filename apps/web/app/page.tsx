@@ -1,21 +1,28 @@
-import type { ReactElement } from "react";
-import { ButtonLink } from "@/components/ui/button-link";
+import type { Metadata } from "next";
+import { type ReactElement, Suspense } from "react";
+import { HomeIntro } from "@/components/home/home-intro";
+import { HomeNext } from "@/components/home/home-next";
+import { HomeWorkbench } from "@/components/home/home-workbench";
+import { HomeWorkbenchFromLink } from "@/components/home/home-workbench-from-link";
 
-export default function HomePage(): ReactElement {
+export const metadata: Metadata = {
+  description:
+    "Flip the sensors on a loading gate, plug in a circuit someone published on X Layer, and watch the gate follow its live answer.",
+};
+
+export default function HomePage({
+  searchParams,
+}: PageProps<"/">): ReactElement {
+  const intro = <HomeIntro />;
   return (
-    <div className="page-width py-16 md:py-24">
-      <h1 className="text-h1 md:text-h1-lg">GateQuest</h1>
-      <p className="mt-4 max-w-prose text-graphite">
-        Wire a logic circuit, watch it move a machine, and reuse circuits other
-        people published on X Layer.
-      </p>
-      <p className="mt-2 max-w-prose text-graphite">
-        The workshop is still being assembled. The style guide shows the parts
-        it is built from.
-      </p>
-      <div className="mt-8">
-        <ButtonLink href="/styleguide">Open the style guide</ButtonLink>
-      </div>
-    </div>
+    <>
+      {/* The prerendered shell holds the bench with an empty bay. Each request streams in the bench for its own ?module= or ?cpu=&id= link, which the browser hydrates. */}
+      <Suspense
+        fallback={<HomeWorkbench intro={intro} link={{ kind: "none" }} />}
+      >
+        <HomeWorkbenchFromLink intro={intro} searchParams={searchParams} />
+      </Suspense>
+      <HomeNext />
+    </>
   );
 }

@@ -52,6 +52,39 @@ export function lowerToNand(
   inputs: readonly string[],
   outputs: readonly LowerOutput[],
   order: readonly LowerGate[],
+): NandRecord[];
+/**
+ * With `maxRecords`, lowering stops and returns null as soon as it has made more records
+ * than that, so a huge selection costs no more than a small one to refuse.
+ */
+export function lowerToNand(
+  inputs: readonly string[],
+  outputs: readonly LowerOutput[],
+  order: readonly LowerGate[],
+  maxRecords: number,
+): NandRecord[] | null;
+export function lowerToNand(
+  inputs: readonly string[],
+  outputs: readonly LowerOutput[],
+  order: readonly LowerGate[],
+  maxRecords = Number.POSITIVE_INFINITY,
+): NandRecord[] | null {
+  try {
+    return lowerAll(inputs, outputs, order, maxRecords);
+  } catch (thrown) {
+    if (thrown instanceof RecordLimitReached) return null;
+    throw thrown;
+  }
+}
+
+/** Thrown inside lowering only, to stop it at the record limit. */
+class RecordLimitReached extends Error {}
+
+function lowerAll(
+  inputs: readonly string[],
+  outputs: readonly LowerOutput[],
+  order: readonly LowerGate[],
+  maxRecords: number,
 ): NandRecord[] {
   const firstGate = FIRST_INPUT_SIGNAL + inputs.length;
   const signal = new Map(
@@ -73,6 +106,7 @@ export function lowerToNand(
     const key = `${low},${high}`;
     const existing = share ? shared.get(key) : undefined;
     if (existing !== undefined) return existing;
+    if (records.length >= maxRecords) throw new RecordLimitReached();
     records.push({ a: low, b: high, owner, step });
     const produced = firstGate + records.length - 1;
     if (share) shared.set(key, produced);

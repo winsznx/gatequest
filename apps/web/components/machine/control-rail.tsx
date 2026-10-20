@@ -85,7 +85,7 @@ export function SensorSwitch({
 interface ActuatorTagProps {
   view: ActuatorView;
   words: ActuatorWords;
-  /** One line only, for a tag printed on the machine itself. */
+  /** One line only, for a tag printed on the machine itself: the reason follows the title. */
   compact?: boolean;
 }
 
@@ -116,6 +116,11 @@ export function ActuatorTag({
     >
       <p className="whitespace-nowrap text-meta-sm font-medium">
         {actuatorTitle(view, words)}
+        {note && compact ? (
+          <span className={cx("font-normal", preview && "text-graphite")}>
+            , {note}
+          </span>
+        ) : null}
       </p>
       {note && !compact ? (
         <p

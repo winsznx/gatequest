@@ -10,7 +10,8 @@ type Glyph = "1" | "0" | "?";
 const GLYPH_STYLES: Record<Glyph, string> = {
   "1": "border-signal-hi-ink bg-signal-hi-ink text-on-signal",
   "0": "border-signal-lo bg-transparent text-ink",
-  "?": "border-dashed border-caution-ink bg-caution/12 text-caution-ink",
+  // An opaque tint mixed into paper, so the amber ink keeps its contrast on tray rows too.
+  "?": "border-dashed border-caution-ink bg-[color-mix(in_oklab,var(--caution)_12%,var(--paper))] text-caution-ink",
 };
 
 const SIZES: Record<ValuePillSize, string> = {

@@ -21,6 +21,7 @@ import {
   samePin,
   sourceLabel,
   sourceOptions,
+  sourceOptionsByInput,
   wireInto,
 } from "./editor-model";
 import { circuitWireRequests, routeWires, segmentBoxes } from "./wire-path";
@@ -275,6 +276,143 @@ describe("sourceOptions", () => {
       pinKey,
     );
 
+    // #then
+    expect(options).toEqual(["sensorA:out", "sensorB:out"]);
+  });
+});
+
+/** A small deterministic generator, so a failing board can be rebuilt from its seed. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+/**
+ * Boards a draft can hold: NANDs, modules and terminals with random wires, including loops,
+ * pins driven twice, wires from deleted parts and, now and then, a repeated id.
+ */
+function randomBoard(seed: number): Circuit {
+  const random = seeded(seed);
+  const pick = <T>(items: readonly T[]): T => {
+    const item = items[Math.floor(random() * items.length)];
+    if (item === undefined) throw new Error("empty pick");
+    return item;
+  };
+  const nodes: CircuitNode[] = [
+    {
+      id: "in-0",
+      kind: "INPUT",
+      name: "a",
+      label: "A",
+      index: 0,
+      position: { x: 0, y: 0 },
+    },
+    {
+      id: "in-1",
+      kind: "INPUT",
+      name: "b",
+      label: "B",
+      index: 1,
+      position: { x: 0, y: 96 },
+    },
+    {
+      id: "out-0",
+      kind: "OUTPUT",
+      name: "y",
+      label: "Y",
+      index: 0,
+      position: { x: 600, y: 0 },
+    },
+  ];
+  const parts = 2 + Math.floor(random() * 10);
+  for (let i = 1; i <= parts; i += 1) {
+    nodes.push(
+      random() < 0.2
+        ? {
+            id: `module-${i}`,
+            kind: "MODULE",
+            module: ADDER,
+            position: { x: 48 * i, y: 0 },
+          }
+        : nand(`nand-${i}`, 48 * i),
+    );
+  }
+  if (random() < 0.03) nodes.push(nand(pick(nodes).id, 999));
+  const ends = nodes.flatMap((node) => {
+    const pins = pinsOfNode(node);
+    return [
+      ...pins.outputs.map((pin) => ({ node: node.id, pin })),
+      ...pins.inputs.map((pin) => ({ node: node.id, pin })),
+    ];
+  });
+  const wires = Array.from(
+    { length: Math.floor(random() * 2 * parts) },
+    (_, i) => ({
+      id: random() < 0.01 && i > 0 ? `wire-${i}` : `wire-${i + 1}`,
+      from: random() < 0.05 ? { node: "gone", pin: "out" } : pick(ends),
+      to: pick(ends),
+    }),
+  );
+  return {
+    schemaVersion: 1,
+    id: `random-${seed}`,
+    name: "Random",
+    nodes,
+    wires,
+  };
+}
+
+function pinsOfNode(node: CircuitNode): {
+  inputs: string[];
+  outputs: string[];
+} {
+  switch (node.kind) {
+    case "INPUT":
+      return { inputs: [], outputs: ["out"] };
+    case "OUTPUT":
+      return { inputs: ["in"], outputs: [] };
+    case "NAND":
+      return { inputs: ["a", "b"], outputs: ["out"] };
+    case "MODULE":
+      return {
+        inputs: node.module.inputNames.map((_, i) => `i${i}`),
+        outputs: node.module.outputNames.map((_, i) => `o${i}`),
+      };
+  }
+}
+
+describe("sourceOptionsByInput", () => {
+  it("gives every input pin the same menu as sourceOptions, which asks canConnect", () => {
+    for (let seed = 1; seed <= 400; seed += 1) {
+      // #given
+      const board = randomBoard(seed);
+      // #when
+      const all = sourceOptionsByInput(board);
+      // #then
+      for (const node of board.nodes) {
+        for (const pin of pinsOfNode(node).inputs) {
+          const input = { node: node.id, pin };
+          expect(
+            all.get(pinKey(input))?.map(pinKey),
+            `seed ${seed}, ${pinKey(input)}`,
+          ).toEqual(sourceOptions(board, input).map(pinKey));
+        }
+      }
+    }
+  });
+
+  it("lists every output that would not loop back, in reading order", () => {
+    // #given
+    const board = connect(
+      missionOne([nand("nand-1", 180), nand("nand-2", 300)]),
+      "nand-1:out",
+      "nand-2:a",
+    );
+    // #when
+    const options = sourceOptionsByInput(board).get("nand-1:a")?.map(pinKey);
     // #then
     expect(options).toEqual(["sensorA:out", "sensorB:out"]);
   });

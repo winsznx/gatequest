@@ -21,9 +21,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
     "border-transparent bg-transparent text-ink not-disabled:hover:bg-tray disabled:text-graphite",
 };
 
+/** On a phone every button is at least 44px tall, a finger's width (WCAG 2.5.5). */
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3",
-  md: "h-10 px-4",
+  sm: "h-8 px-3 max-sm:min-h-11",
+  md: "h-10 px-4 max-sm:min-h-11",
   lg: "h-12 px-5",
 };
 

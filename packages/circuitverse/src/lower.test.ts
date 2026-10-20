@@ -221,6 +221,21 @@ describe("selection limits", () => {
     ]);
   });
 
+  it("says a gate fed by its own output feeds its own input", () => {
+    // #given an AND gate whose second input is its own output
+    const scope = testScope();
+    const a = scope.input("A");
+    const self = scope.gate("AndGate", [a, null], { label: "self" });
+    scope.connect(self, scope.inputPins(self)[1] ?? -1);
+    scope.output("Q", self);
+    // #when Q is imported
+    const result = importOnly(scope.build());
+    // #then the loop is described for one gate
+    expect(errors(result)).toEqual([
+      'COMBINATIONAL_LOOP: "self" (AndGate[0]) feeds its own input, which makes a latch or an oscillator rather than combinational logic. Break the loop in CircuitVerse or choose another output.',
+    ]);
+  });
+
   it("rejects an output that depends on no input", () => {
     // #given a NOT gate wired into itself, a ring oscillator
     const scope = testScope();

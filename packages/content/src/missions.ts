@@ -12,8 +12,19 @@ import type { MachineDefinition, Mission, MissionId } from "./types";
 
 /** The editor's grid pitch. Boards are laid out in grid units so every position lands on it. */
 const GRID = 12;
-const OUTPUT_COLUMN = 52;
 const ROW_PITCH = 8;
+
+/**
+ * The grid column of each machine's output terminal. Each board is only as wide as its
+ * worked solution needs, with two grid squares between parts, so that the first view of
+ * every mission, and the solution, fit the workshop's board at 1280px wide without shrinking
+ * labels below legible (apps/web/lib/mission-boards.test.ts checks this).
+ */
+const OUTPUT_COLUMN: Readonly<Record<MissionId, number>> = {
+  "loading-gate": 32,
+  diverter: 37,
+  press: 40,
+};
 
 /** The published AND module the press reuses. */
 const PRESS_AND = "and-gatesmith-1";
@@ -24,6 +35,7 @@ function at(column: number, row: number): Point {
 
 /** The machine's input terminals down the left edge and its outputs on the right, centred. */
 function starterBoard(id: MissionId, machine: MachineDefinition): Circuit {
+  const outputColumn = OUTPUT_COLUMN[id];
   const inputCount = machine.inputs.length;
   const outputCount = machine.outputs.length;
   const inputs = machine.inputs.map(
@@ -44,7 +56,7 @@ function starterBoard(id: MissionId, machine: MachineDefinition): Circuit {
       label: output.label,
       index,
       position: at(
-        OUTPUT_COLUMN,
+        outputColumn,
         ((inputCount - outputCount) * ROW_PITCH) / 2 + index * ROW_PITCH,
       ),
     }),
@@ -130,7 +142,7 @@ function loadingGate(): Mission {
     solution: solutionBoard(
       "loading-gate",
       starter,
-      [nand("nand-1", 20, 4), nand("nand-2", 32, 4)],
+      [nand("nand-1", 14, 4), nand("nand-2", 23, 4)],
       wired(
         ["in-0:out", "nand-1:a"],
         ["in-1:out", "nand-1:b"],
@@ -170,10 +182,10 @@ function diverter(): Mission {
       "diverter",
       starter,
       [
-        nand("nand-1", 18, 4),
-        nand("nand-2", 30, 0),
-        nand("nand-3", 30, 8),
-        nand("nand-4", 42, 4),
+        nand("nand-1", 13, 4),
+        nand("nand-2", 21, 0),
+        nand("nand-3", 21, 8),
+        nand("nand-4", 29, 4),
       ],
       wired(
         ["in-0:out", "nand-1:a"],
@@ -222,8 +234,8 @@ function press(): Mission {
       "press",
       starter,
       [
-        curatedModule("module-1", PRESS_AND, 20, 2),
-        curatedModule("module-2", PRESS_AND, 36, 7),
+        curatedModule("module-1", PRESS_AND, 16, 2),
+        curatedModule("module-2", PRESS_AND, 28, 7),
       ],
       wired(
         ["in-0:out", "module-1:i0"],

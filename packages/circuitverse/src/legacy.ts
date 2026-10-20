@@ -64,7 +64,8 @@ export interface CvPin {
  * contents are checked later, per scope, so one broken scope does not hide the others.
  */
 export function parseCvFile(input: string | Uint8Array): ParseResult {
-  const size = typeof input === "string" ? input.length : input.byteLength;
+  const size =
+    typeof input === "string" ? utf8ByteLength(input) : input.byteLength;
   if (size > MAX_FILE_BYTES) {
     const megabytes = (size / (1024 * 1024)).toFixed(1);
     return failure(
@@ -121,7 +122,7 @@ function readLegacyProject(document: JsonObject): ParseResult {
       'This project has no circuits: its "scopes" list is empty.',
     );
   }
-  const scopes: CvScope[] = [];
+  const objects: JsonObject[] = [];
   for (const [position, entry] of entries.entries()) {
     if (!isJsonObject(entry)) {
       return failure(
@@ -130,12 +131,16 @@ function readLegacyProject(document: JsonObject): ParseResult {
         `Circuit ${position + 1} of ${entries.length} in "scopes" isn't an object, so the project can't be read.`,
       );
     }
-    scopes.push({
-      id: readScopeId(entry.id) ?? `scope-${position + 1}`,
+    objects.push(entry);
+  }
+  const ids = uniqueScopeIds(objects.map((entry) => readScopeId(entry.id)));
+  const scopes = objects.map(
+    (entry, position): CvScope => ({
+      id: ids[position] ?? `scope-${position + 1}`,
       name: typeof entry.name === "string" ? entry.name : "",
       data: entry,
-    });
-  }
+    }),
+  );
   return {
     ok: true,
     layout: "legacy",
@@ -229,6 +234,54 @@ function readScopeId(value: JsonValue | undefined): string | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   if (typeof value === "string" && value.trim() !== "") return value.trim();
   return undefined;
+}
+
+/**
+ * Every scope needs its own id, because importScope finds a scope by id. The first scope
+ * that saves an id keeps it. A repeated id, or a missing one, becomes "scope-<position>",
+ * with a further suffix when even that is taken.
+ */
+function uniqueScopeIds(saved: readonly (string | undefined)[]): string[] {
+  const taken = new Set<string>();
+  const ids = saved.map((id) => {
+    if (id === undefined || taken.has(id)) return undefined;
+    taken.add(id);
+    return id;
+  });
+  return ids.map((id, position) => {
+    if (id !== undefined) return id;
+    const base = `scope-${position + 1}`;
+    let candidate = base;
+    for (let suffix = 2; taken.has(candidate); suffix += 1) {
+      candidate = `${base}-${suffix}`;
+    }
+    taken.add(candidate);
+    return candidate;
+  });
+}
+
+/**
+ * The size the file has as UTF-8 bytes, which is what MAX_FILE_BYTES counts, without
+ * encoding a copy of it. A string's length counts UTF-16 code units, up to three times
+ * fewer than its bytes.
+ */
+function utf8ByteLength(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    if (unit < 0x80) bytes += 1;
+    else if (unit < 0x800) bytes += 2;
+    else if (unit >= 0xd800 && unit <= 0xdbff && isLowSurrogate(text, i + 1)) {
+      bytes += 4;
+      i += 1;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+function isLowSurrogate(text: string, index: number): boolean {
+  const unit = text.charCodeAt(index);
+  return unit >= 0xdc00 && unit <= 0xdfff;
 }
 
 function decodeUtf8(bytes: Uint8Array): string | undefined {

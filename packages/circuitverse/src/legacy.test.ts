@@ -2,14 +2,16 @@ import { truthTable } from "@gatequest/logic";
 import { describe, expect, it } from "vitest";
 import { fixtureJson, GATES_SCOPE, legacyFixture } from "./fixtures/load";
 import { importScope } from "./import";
-import type { JsonObject } from "./json";
+import { isJsonObject, type JsonObject } from "./json";
 import type { ImportResult } from "./report";
 import {
+  nodeAt,
   omit,
   pinMap,
   projectOf,
   recordOf,
   stringifyNumbers,
+  stringifyNumbersButNodeTypes,
   type TestScope,
   testProject,
   testScope,
@@ -44,20 +46,31 @@ function outputsOf(result: ImportResult): unknown {
 }
 
 describe("lenient legacy reading", () => {
-  it("accepts bit widths, input sizes, node indexes and node types written as strings", () => {
-    // #given an AND scope where every number is a digit string
-    const document = stringifyNumbers(testProject([andScope()]));
+  it("accepts bit widths, input sizes and node indexes written as strings", () => {
+    // #given an AND scope where every number but the node types is a digit string
+    const document = stringifyNumbersButNodeTypes(testProject([andScope()]));
     // #when it is imported
     const result = importScope(projectOf(document), "7");
     // #then it reads exactly like the numeric original
     expect(outputsOf(result)).toEqual(AND_TABLE);
   });
 
-  it("imports CircuitVerse's gates fixture with every number as a string like the original", () => {
-    // #given the gates fixture, once as saved and once with numeric strings
+  it("refuses a node type written as a string, which CircuitVerse can't simulate", () => {
+    // #given an AND scope where every number, node types included, is a digit string
+    const document = stringifyNumbers(testProject([andScope()]));
+    // #when it is imported
+    const result = importScope(projectOf(document), "7");
+    // #then the node types are named, the first of them exactly
+    expect(errors(result)[0]).toBe(
+      'INVALID_NUMBER: allNodes[0].type should be the number 0, 1 or 2 but is "1".',
+    );
+  });
+
+  it("imports CircuitVerse's gates fixture with every other number as a string like the original", () => {
+    // #given the gates fixture, once as saved and once with numeric strings outside the node types
     const original = legacyFixture("gates-circuitdata.json");
     const stringly = projectOf(
-      stringifyNumbers(fixtureJson("gates-circuitdata.json")),
+      stringifyNumbersButNodeTypes(fixtureJson("gates-circuitdata.json")),
     );
     // #when both import the XOR output
     const results = [original, stringly].map((project) =>
@@ -81,6 +94,34 @@ describe("lenient legacy reading", () => {
     const result = importScope(projectOf(document), "7");
     // #then the missing keys don't matter
     expect(outputsOf(result)).toEqual(AND_TABLE);
+  });
+
+  it("gives every scope its own id when two save the same one", () => {
+    // #given two scopes saved with id 42
+    const first = { ...andScope(), id: 42, name: "First" };
+    const second = { ...andScope(), id: 42, name: "Second" };
+    // #when the project is parsed and each id imported
+    const project = projectOf(testProject([first, second]));
+    const ids = project.scopes.map((scope) => scope.id);
+    const names = ids.map((id) => importScope(project, id).report.scope.name);
+    // #then each scope is reachable by its own id
+    expect({ ids, names }).toEqual({
+      ids: ["42", "scope-2"],
+      names: ["First", "Second"],
+    });
+  });
+
+  it("keeps a saved id when a scope without one would take its positional name", () => {
+    // #given a scope with no id first, then one saved as "scope-1"
+    const unnamed = omit(andScope(), ["id"]);
+    const saved = { ...andScope(), id: "scope-1" };
+    // #when the project is parsed
+    const project = projectOf(testProject([unnamed, saved]));
+    // #then the saved id stays and the other scope gets a free one
+    expect(project.scopes.map((scope) => scope.id)).toEqual([
+      "scope-1-2",
+      "scope-1",
+    ]);
   });
 
   it("gives a scope without an id a positional one", () => {
@@ -111,6 +152,55 @@ describe("lenient legacy reading", () => {
     // #then the SubCircuit's own pin list was read
     expect(errors(result)).toEqual([
       "NODE_OUT_OF_RANGE: SubCircuit[0].inputNodes[0] points to node 999, but allNodes has only 6 entries.",
+    ]);
+  });
+
+  it("fills in the constructor defaults CircuitVerse uses when parameters are missing", () => {
+    // #given an AND gate without constructorParamaters, an Input saving only its direction,
+    // and an Output whose bit width is left out
+    const scope = andScope();
+    const gate = recordOf(scope, "AndGate", 0);
+    const input = recordOf(scope, "Input", 0);
+    const output = recordOf(scope, "Output", 0);
+    if (isJsonObject(gate.customData)) {
+      gate.customData = omit(gate.customData, ["constructorParamaters"]);
+    }
+    if (isJsonObject(input.customData)) {
+      input.customData.constructorParamaters = ["RIGHT"];
+    }
+    if (isJsonObject(output.customData)) {
+      output.customData.constructorParamaters = ["LEFT"];
+    }
+    // #when it is imported
+    const result = importAnd(scope);
+    // #then the gate has 2 inputs and everything is 1 bit wide
+    expect(outputsOf(result)).toEqual(AND_TABLE);
+  });
+
+  it("reads a pin node saved without a bit width as 1 bit wide", () => {
+    // #given the AND gate's first input node with no bitWidth and its second with null
+    const scope = andScope();
+    const [first, second] = [2, 3].map((index) => nodeAt(scope, index));
+    if (first) Reflect.deleteProperty(first, "bitWidth");
+    if (second) second.bitWidth = null;
+    // #when it is imported
+    const result = importAnd(scope);
+    // #then it is an AND
+    expect(outputsOf(result)).toEqual(AND_TABLE);
+  });
+
+  it("still refuses a parameter saved as null, which no default replaces", () => {
+    // #given the AND gate's input count saved as null
+    const scope = andScope();
+    const gate = recordOf(scope, "AndGate", 0);
+    if (isJsonObject(gate.customData)) {
+      gate.customData.constructorParamaters = ["RIGHT", null, 1];
+    }
+    // #when it is imported
+    const result = importAnd(scope);
+    // #then the value is named, with the right article
+    expect(errors(result)).toEqual([
+      'INVALID_NUMBER: "AND" (AndGate[0]) has an input count of null, which isn\'t a whole number.',
     ]);
   });
 

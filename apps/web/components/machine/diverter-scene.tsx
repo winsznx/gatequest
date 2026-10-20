@@ -156,6 +156,8 @@ export function DiverterScene({
   onToggleInput,
   bay,
   onBayActivate,
+  bayActionLabel,
+  announce,
   className,
 }: MachineSceneProps): ReactElement {
   const flap = useActuator(state);
@@ -166,7 +168,13 @@ export function DiverterScene({
   const right = flap.position === 1;
 
   return (
-    <MachineFrame name="Diverter" state={state} className={className}>
+    <MachineFrame
+      name="Diverter"
+      state={state}
+      bay={bay}
+      announce={announce}
+      className={className}
+    >
       <SceneCanvas
         label="Diverter seen from above: a conveyor with sensors A and B, a logic bay and a flap that sends parcels straight on or to the right lane"
         overlay={
@@ -188,6 +196,7 @@ export function DiverterScene({
                 contents={bay}
                 noSignal={flap.status === "no-signal"}
                 onActivate={onBayActivate}
+                actionLabel={bayActionLabel}
               />
             </Placed>
           </>

@@ -11,9 +11,17 @@ import {
   unsupportedReason,
 } from "./elements";
 import {
+  type EditorMerges,
+  editorMerges,
+  type Point,
+  type WiringContact,
+} from "./geometry";
+import { capIssues, issueLog } from "./issue-log";
+import {
   isJsonArray,
   isJsonObject,
   type JsonValue,
+  readCoordinate,
   readInt,
   showValue,
 } from "./json";
@@ -26,7 +34,7 @@ import {
   portValueOf,
   readScopeRecords,
 } from "./legacy";
-import { buildNets, type Nets, netSources } from "./nets";
+import { buildNets, type Nets } from "./nets";
 import type {
   Bit,
   CvProject,
@@ -70,11 +78,41 @@ export interface GateElement extends Placement {
   sources: string[];
 }
 
-/** A fully resolved scope: every supported element with exactly one driver per input pin. */
+/** A resolved logic cone: every element in it reads cleanly and every pin it reads has one driver. */
 export interface ScopeModel {
   inputs: InputElement[];
   outputs: OutputElement[];
   gates: GateElement[];
+}
+
+/** An Input or Output record as a selection or a testbench names it, readable or not. */
+export interface PortRecord {
+  sid: string;
+  index: number;
+  label: string | null;
+  /** Why the record can't be used, or null when it reads cleanly. */
+  fault: ImportIssue | null;
+}
+
+export type ConeResult =
+  | { ok: true; model: ScopeModel }
+  | { ok: false; issues: ImportIssue[] };
+
+/**
+ * The wiring of a scope that loads. Problems in one element or wire only block the outputs
+ * whose logic cone reaches them, so a file with a broken corner still imports elsewhere.
+ */
+export interface ScopeWiring {
+  /** Every Input record in file order. */
+  inputs: readonly PortRecord[];
+  /** Every Output record in file order. */
+  outputs: readonly PortRecord[];
+  /** Every gate record in file order, readable or not. */
+  gates: readonly PortRecord[];
+  /** Resolves the logic cone of these Output records (sids), or says what stops it. */
+  cone(outputSids: readonly string[]): ConeResult;
+  /** Problems in parts of the scope a resolved cone leaves out, as notices. */
+  outsideNotices(model: ScopeModel): ImportIssue[];
 }
 
 export interface ScopeAnalysis {
@@ -89,42 +127,64 @@ export interface ScopeAnalysis {
   nets: number | null;
   notices: ImportIssue[];
   outcome:
-    | { ok: true; model: ScopeModel }
+    | { ok: true; wiring: ScopeWiring }
     | { ok: false; issues: ImportIssue[] };
 }
 
 type ElementRef = Pick<CvRecord, "type" | "index" | "label">;
-type Read<T> = { ok: true; value: T } | { ok: false; issue: ImportIssue };
+
+/** A problem with one element, and the pin node it is about when it is about one. */
+interface Fault {
+  issue: ImportIssue;
+  node: number | null;
+}
+
+type Read<T> = { ok: true; value: T } | { ok: false; fault: Fault };
 type Checked<T> = { ok: true; value: T } | { ok: false; issues: ImportIssue[] };
 
 interface NodeTable {
   types: number[];
   bitWidths: (JsonValue | undefined)[];
   connections: number[][];
+  /** Saved x and y of each node: offsets from the owner for pins, canvas positions otherwise. */
+  offsets: Point[];
+}
+
+/** One claimed pin: the element that owns the node and the port it saved it under. */
+interface Claim {
+  sid: string;
+  port: string;
 }
 
 interface PinClaims {
-  /** Claimed node index to the pin that claimed it first, as "AndGate[0].inp[1]". */
-  claimed: Map<number, string>;
+  claimed: Map<number, Claim>;
   duplicates: ImportIssue[];
   issues: ImportIssue[];
 }
 
+/** Every supported element, read on its own; a broken one becomes a fault, not a stop. */
 interface ReadElements {
-  inputs: InputElement[];
-  outputs: Omit<OutputElement, "source">[];
-  gates: Omit<GateElement, "sources">[];
-  /** Driving pins in file order, which is also the order contention messages list them in. */
-  drivers: { sid: string; node: number }[];
+  inputs: Map<string, InputElement>;
+  outputs: Map<string, Omit<OutputElement, "source">>;
+  gates: Map<string, Omit<GateElement, "sources">>;
+  faults: Map<string, Fault>;
   records: Map<string, CvRecord>;
-  issues: ImportIssue[];
+  /** Position of each supported record in file order, for stable issue order. */
+  order: Map<string, number>;
 }
+
+type NetDriver =
+  | { kind: "driven"; driver: string }
+  | { kind: "floating" }
+  | { kind: "contention"; drivers: readonly string[] }
+  /** A record that could drive this net doesn't read cleanly. */
+  | { kind: "faulty"; sids: readonly string[] };
 
 /**
  * The scope-wide half of cv_import_check.py's importer, in its order: claim pins, refuse
- * unsupported elements, refuse shared pin nodes, read the node table, read each supported
- * element, then resolve one driver per pin. Each stage reports every problem it finds and
- * the first failing stage ends the analysis, so follow-on errors never hide the cause.
+ * unsupported elements, refuse shared pin nodes and read the node table, any of which stops
+ * the scope because CircuitVerse can't load it either. Elements are then read one by one,
+ * and wiring is resolved only where a selection's logic cone needs it.
  */
 export function analyseScope(
   project: CvProject,
@@ -159,7 +219,11 @@ export function analyseScope(
   const stop = (
     issues: ImportIssue[],
     nets: number | null = null,
-  ): ScopeAnalysis => ({ ...base, nets, outcome: { ok: false, issues } });
+  ): ScopeAnalysis => ({
+    ...base,
+    nets,
+    outcome: { ok: false, issues: capIssues(issues) },
+  });
 
   const allNodes = scope.data.allNodes;
   if (!isJsonArray(allNodes)) {
@@ -180,33 +244,29 @@ export function analyseScope(
   }
   if (claims.duplicates.length > 0) return stop(claims.duplicates);
 
-  const table = readNodeTable(allNodes, claims.claimed);
+  const table = readNodeTable(allNodes);
   if (!table.ok) return stop(table.issues);
+  const claimedNodes = new Set(claims.claimed.keys());
   const nets = buildNets(
     table.value.types,
     table.value.connections,
-    new Set(claims.claimed.keys()),
+    claimedNodes,
+  );
+  const read = readElements(groups, table.value);
+  const merges = editorMerges(
+    absolutePositions(table.value, claims.claimed, read.records, nets),
+    table.value.connections,
+    nets,
   );
 
-  const read = readElements(groups, table.value);
-  if (read.issues.length > 0) return stop(read.issues, nets.count);
-  const resolved = resolveSources(read, nets);
-  if (!resolved.ok) return stop(resolved.issues, nets.count);
-
-  const dropped =
-    nets.dropped.length === 0
-      ? []
-      : [
-          notice(
-            "DROPPED_NODES",
-            `Dropped ${count(nets.dropped.length, "pin node")} that no element owns, as CircuitVerse does when it loads the file.`,
-          ),
-        ];
   return {
     ...base,
-    notices: [...base.notices, ...dropped],
+    notices: [...base.notices, ...loaderNotices(nets)],
     nets: nets.count,
-    outcome: { ok: true, model: resolved.value },
+    outcome: {
+      ok: true,
+      wiring: wiringOf(groups, read, claims.claimed, nets, merges),
+    },
   };
 }
 
@@ -257,7 +317,9 @@ function claimPins(
   groups: readonly CvRecordGroup[],
   nodeCount: number,
 ): PinClaims {
-  const claims: PinClaims = { claimed: new Map(), duplicates: [], issues: [] };
+  const claimed = new Map<number, Claim>();
+  const duplicates = issueLog();
+  const issues = issueLog();
   for (const { records } of groups) {
     for (const record of records) {
       for (const { port, value } of pinsOf(record)) {
@@ -266,7 +328,7 @@ function claimPins(
         // CircuitVerse keeps a fresh, unconnected pin node for -1, so nothing is claimed.
         if (node === -1) continue;
         if (node === undefined) {
-          claims.issues.push(
+          issues.push(
             error(
               "INVALID_NUMBER",
               `${where} should be a node index but is ${showValue(value)}.`,
@@ -276,7 +338,7 @@ function claimPins(
           continue;
         }
         if (node < 0 || node >= nodeCount) {
-          claims.issues.push(
+          issues.push(
             error(
               "NODE_OUT_OF_RANGE",
               `${where} points to node ${node}, but allNodes has only ${count(nodeCount, "entry", "entries")}.`,
@@ -285,31 +347,34 @@ function claimPins(
           );
           continue;
         }
-        const owner = claims.claimed.get(node);
+        const owner = claimed.get(node);
         if (owner === undefined) {
-          claims.claimed.set(node, where);
+          claimed.set(node, { sid: record.sid, port });
           continue;
         }
-        claims.duplicates.push(
+        duplicates.push(
           error(
             "DUPLICATE_NODE_CLAIM",
-            `Node ${node} is claimed by both ${owner} and ${where}. Each pin needs its own node, so these elements would be wired together by accident.`,
+            `Node ${node} is claimed by both ${owner.sid}.${owner.port} and ${where}. Each pin needs its own node, so these elements would be wired together by accident.`,
             record,
           ),
         );
       }
     }
   }
-  return claims;
+  return { claimed, duplicates: duplicates.list(), issues: issues.list() };
 }
 
-function readNodeTable(
-  allNodes: readonly JsonValue[],
-  claimed: ReadonlyMap<number, string>,
-): Checked<NodeTable> {
-  const issues: ImportIssue[] = [];
+/**
+ * Node types must be the numbers 0, 1 or 2: CircuitVerse compares them with === and switch,
+ * so a type saved as "1" neither drives nor reads, and removeBugNodes deletes it. Every
+ * node's connections are read, because the loader wires all of them before deleting any.
+ */
+function readNodeTable(allNodes: readonly JsonValue[]): Checked<NodeTable> {
+  const issues = issueLog();
   const types: number[] = [];
   const bitWidths: (JsonValue | undefined)[] = [];
+  const offsets: Point[] = [];
   for (const [node, entry] of allNodes.entries()) {
     if (!isJsonObject(entry)) {
       issues.push(
@@ -317,27 +382,29 @@ function readNodeTable(
       );
       continue;
     }
-    const type = readInt(entry.type);
-    if (type === undefined) {
+    const type = entry.type;
+    if (type !== 0 && type !== 1 && type !== 2) {
       issues.push(
         error(
           "INVALID_NUMBER",
-          `allNodes[${node}].type should be 0, 1 or 2 but is ${showValue(entry.type)}.`,
+          `allNodes[${node}].type should be the number 0, 1 or 2 but is ${showValue(type)}.`,
         ),
       );
       continue;
     }
     types[node] = type;
     bitWidths[node] = entry.bitWidth;
+    offsets[node] = {
+      x: readCoordinate(entry.x),
+      y: readCoordinate(entry.y),
+    };
   }
-  if (issues.length > 0) return { ok: false, issues };
+  if (issues.size > 0) return { ok: false, issues: issues.list() };
 
-  // Only kept nodes are wired, so only their connections are read, as in CircuitVerse's loader.
   const connections: number[][] = allNodes.map(() => []);
   for (const [node, entry] of allNodes.entries()) {
-    const kept = types[node] === NODE_TYPE.intermediate || claimed.has(node);
     const links = isJsonObject(entry) ? entry.connections : undefined;
-    if (!kept || links === undefined) continue;
+    if (links === undefined) continue;
     if (!isJsonArray(links)) {
       issues.push(
         error(
@@ -368,8 +435,8 @@ function readNodeTable(
       }
     }
   }
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, value: { types, bitWidths, connections } };
+  if (issues.size > 0) return { ok: false, issues: issues.list() };
+  return { ok: true, value: { types, bitWidths, connections, offsets } };
 }
 
 function readElements(
@@ -377,35 +444,30 @@ function readElements(
   table: NodeTable,
 ): ReadElements {
   const read: ReadElements = {
-    inputs: [],
-    outputs: [],
-    gates: [],
-    drivers: [],
+    inputs: new Map(),
+    outputs: new Map(),
+    gates: new Map(),
+    faults: new Map(),
     records: new Map(),
-    issues: [],
+    order: new Map(),
   };
   for (const { type, records } of groups) {
     if (treatmentOf(type) !== "supported") continue;
     for (const record of records) {
       read.records.set(record.sid, record);
+      read.order.set(record.sid, read.order.size);
       if (type === "Input") {
         const input = readInput(record, table);
-        if (!input.ok) read.issues.push(input.issue);
-        else {
-          read.inputs.push(input.value);
-          read.drivers.push({ sid: record.sid, node: input.value.node });
-        }
+        if (input.ok) read.inputs.set(record.sid, input.value);
+        else read.faults.set(record.sid, input.fault);
       } else if (type === "Output") {
         const output = readOutput(record, table);
-        if (!output.ok) read.issues.push(output.issue);
-        else read.outputs.push(output.value);
+        if (output.ok) read.outputs.set(record.sid, output.value);
+        else read.faults.set(record.sid, output.fault);
       } else if (isGateType(type)) {
         const gate = readGate(record, type, table);
-        if (!gate.ok) read.issues.push(gate.issue);
-        else {
-          read.gates.push(gate.value);
-          read.drivers.push({ sid: record.sid, node: gate.value.outputNode });
-        }
+        if (gate.ok) read.gates.set(record.sid, gate.value);
+        else read.faults.set(record.sid, gate.fault);
       }
     }
   }
@@ -537,31 +599,53 @@ function multiBit<T>(record: CvRecord, width: number): Read<T> {
   );
 }
 
+/**
+ * What each element's constructor uses when its saved constructorParamaters stop early or
+ * are missing: CircuitVerse's loader spreads `constructorParamaters || []` into the
+ * constructor, so JavaScript's default parameters fill the gap (AndGate.js, Input.js).
+ */
+function constructorDefault(type: string, param: number): number | undefined {
+  if (param === 1) return isGateType(type) && type !== "NotGate" ? 2 : 1;
+  if (param === 2 && isGateType(type) && type !== "NotGate") return 1;
+  return undefined;
+}
+
 function readParam(
   record: CvRecord,
   param: number,
   what: string,
 ): Read<number> {
-  if (customDataOf(record) === undefined) {
+  const customData = customDataOf(record);
+  if (customData === undefined) {
     return failed(
       "MALFORMED_ELEMENT",
       `${describe(record)} has no customData, so it can't be read.`,
       record,
     );
   }
-  const raw = constructorParamsOf(record)?.[param];
-  if (raw === undefined) {
+  const params = customData.constructorParamaters;
+  // `params || []` in CircuitVerse: a falsy value is no list; anything else that isn't one can't be spread.
+  if (params && !isJsonArray(params)) {
+    return failed(
+      "MALFORMED_ELEMENT",
+      `${describe(record)} saves its constructorParamaters as ${showValue(params)}, not a list, so it can't be read.`,
+      record,
+    );
+  }
+  const raw = isJsonArray(params) ? params[param] : undefined;
+  const value =
+    raw === undefined ? constructorDefault(record.type, param) : readInt(raw);
+  if (raw === undefined && value === undefined) {
     return failed(
       "MALFORMED_ELEMENT",
       `${describe(record)} has no ${what} (constructorParamaters[${param}]), so it can't be read.`,
       record,
     );
   }
-  const value = readInt(raw);
   if (value === undefined) {
     return failed(
       "INVALID_NUMBER",
-      `${describe(record)} has a ${what} of ${showValue(raw)}, which isn't a whole number.`,
+      `${describe(record)} has ${withArticle(what)} of ${showValue(raw)}, which isn't a whole number.`,
       record,
     );
   }
@@ -614,14 +698,18 @@ function readPinValue(
       "PIN_TYPE_MISMATCH",
       `${describe(record)} ${pinName} uses node ${node} of type ${type ?? "unknown"}, but this pin needs a type ${wantType} node.`,
       record,
+      node,
     );
   }
-  const width = readInt(table.bitWidths[node]);
+  // A node saved without a bit width takes its parent's, and the loader's parent is the 1-bit scope root.
+  const saved = table.bitWidths[node];
+  const width = saved === undefined || saved === null ? 1 : readInt(saved);
   if (width === undefined) {
     return failed(
       "INVALID_NUMBER",
-      `${describe(record)} ${pinName} uses node ${node}, whose bit width is ${showValue(table.bitWidths[node])}.`,
+      `${describe(record)} ${pinName} uses node ${node}, whose bit width is ${showValue(saved)}.`,
       record,
+      node,
     );
   }
   if (width !== 1) {
@@ -629,69 +717,380 @@ function readPinValue(
       "MULTI_BIT",
       `${describe(record)} ${pinName} carries ${width} bits. GateQuest imports 1-bit signals only, not buses.`,
       record,
+      node,
     );
   }
   return { ok: true, value: node };
 }
 
-function resolveSources(read: ReadElements, nets: Nets): Checked<ScopeModel> {
-  const sourceOf = netSources(nets, read.drivers);
-  const issues: ImportIssue[] = [];
-  const contended = new Set<number>();
-  const driverName = (sid: string): string => {
+/**
+ * Absolute canvas positions, as CircuitVerse's editor computes them: a pin saves its offset
+ * from its element, rotated by the element's direction (node.js rotate, after fixDirection);
+ * a wire node, or a stray pin the loader kept, saves its own position.
+ */
+function absolutePositions(
+  table: NodeTable,
+  claimed: ReadonlyMap<number, Claim>,
+  records: ReadonlyMap<string, CvRecord>,
+  nets: Nets,
+): (Point | null)[] {
+  return table.offsets.map((offset, node) => {
+    if (!nets.survives(node)) return null;
+    const claim = claimed.get(node);
+    const owner = claim === undefined ? undefined : records.get(claim.sid);
+    if (owner === undefined) return offset;
+    const turned = rotate(offset, directionOf(owner));
+    return { x: owner.x + turned.x, y: owner.y + turned.y };
+  });
+}
+
+const FIXED_DIRECTION: Readonly<Record<string, string>> = {
+  right: "LEFT",
+  left: "RIGHT",
+  down: "UP",
+  up: "DOWN",
+};
+
+function directionOf(record: CvRecord): string {
+  const [saved] = constructorParamsOf(record) ?? [];
+  const raw =
+    typeof saved === "string"
+      ? saved
+      : typeof record.data?.direction === "string"
+        ? record.data.direction
+        : "RIGHT";
+  return FIXED_DIRECTION[raw] ?? raw;
+}
+
+function rotate(point: Point, direction: string): Point {
+  switch (direction) {
+    case "LEFT":
+      return { x: -point.x, y: point.y };
+    case "DOWN":
+      return { x: point.y, y: point.x };
+    case "UP":
+      return { x: point.y, y: -point.x };
+    default:
+      return point;
+  }
+}
+
+/** The wiring of a scope that loaded, with each problem kept on the element it belongs to. */
+function wiringOf(
+  groups: readonly CvRecordGroup[],
+  read: ReadElements,
+  claimed: ReadonlyMap<number, Claim>,
+  nets: Nets,
+  merges: EditorMerges,
+): ScopeWiring {
+  const portRecords = (filter: (record: CvRecord) => boolean): PortRecord[] =>
+    groups
+      .flatMap((group) => group.records)
+      .filter(filter)
+      .map((record) => ({
+        sid: record.sid,
+        index: record.index,
+        label: record.label,
+        fault: read.faults.get(record.sid)?.issue ?? null,
+      }));
+  const inputs = portRecords((record) => record.type === "Input");
+  const outputs = portRecords((record) => record.type === "Output");
+  const gates = portRecords((record) => isGateType(record.type));
+
+  /** Gates and Inputs whose output pin sits on each net, read or not, in file order. */
+  const drivers = new Map<number, string[]>();
+  for (const [node, claim] of [...claimed].toSorted(
+    ([, a], [, b]) =>
+      (read.order.get(a.sid) ?? 0) - (read.order.get(b.sid) ?? 0),
+  )) {
+    if (claim.port !== "output1" || !read.records.has(claim.sid)) continue;
+    const root = nets.find(node);
+    const list = drivers.get(root);
+    if (list === undefined) drivers.set(root, [claim.sid]);
+    else list.push(claim.sid);
+  }
+  const driverOf = (node: number): NetDriver => {
+    const found = drivers.get(nets.find(node)) ?? [];
+    const faulty = found.filter((sid) => read.faults.has(sid));
+    if (faulty.length > 0) return { kind: "faulty", sids: faulty };
+    const [only] = found;
+    if (only === undefined) return { kind: "floating" };
+    return found.length === 1
+      ? { kind: "driven", driver: only }
+      : { kind: "contention", drivers: found };
+  };
+  const nameOf = (sid: string): string => {
     const record = read.records.get(sid);
     return record === undefined ? sid : describe(record);
   };
-  const resolve = (
-    element: ElementRef,
-    pinName: string,
-    node: number,
-  ): string | undefined => {
-    const source = sourceOf(node);
-    if (source.kind === "driven") return source.driver;
+  const recordRef = (sid: string): ElementRef =>
+    read.records.get(sid) ?? { type: sid, index: 0, label: null };
+
+  /** Resolves one element's input pins; problems go to `report` with the reader's sid. */
+  const resolvePins = (
+    sid: string,
+    pins: readonly { name: string; node: number }[],
+    report: (problem: PinProblem) => void,
+  ): string[] =>
+    pins.flatMap(({ name, node }) => {
+      const source = driverOf(node);
+      if (source.kind === "driven") return [source.driver];
+      report({ reader: sid, pin: name, node, source });
+      return [];
+    });
+
+  const pinsOfGate = (gate: Omit<GateElement, "sources">) =>
+    gate.inputNodes.map((node, k) => ({
+      name: gate.inputNodes.length === 1 ? "input" : `input ${k + 1}`,
+      node,
+    }));
+
+  const problemIssue = (problem: PinProblem): ImportIssue | null => {
+    const element = recordRef(problem.reader);
+    const { source } = problem;
     if (source.kind === "floating") {
-      issues.push(
-        error(
-          "FLOATING_INPUT",
-          `${describe(element)} ${pinName} isn't driven by anything (a floating input), so CircuitVerse leaves its value undefined. Wire it in CircuitVerse and export again.`,
-          element,
-        ),
-      );
-    } else if (!contended.has(nets.find(node))) {
-      contended.add(nets.find(node));
-      issues.push(
-        error(
-          "CONTENTION",
-          `${formatList(source.drivers.map(driverName))} drive the same wire into ${describe(element)} ${pinName}. CircuitVerse reports this as contention. Keep one driver per wire and export again.`,
-          element,
-        ),
+      return error(
+        "FLOATING_INPUT",
+        `${describe(element)} ${problem.pin} isn't driven by anything (a floating input), so CircuitVerse leaves its value undefined. Wire it in CircuitVerse and export again.`,
+        element,
       );
     }
-    return undefined;
+    if (source.kind === "contention") {
+      return error(
+        "CONTENTION",
+        `${formatList(source.drivers.map(nameOf))} drive the same wire into ${describe(element)} ${problem.pin}. CircuitVerse reports this as contention. Keep one driver per wire and export again.`,
+        element,
+      );
+    }
+    return null;
   };
 
-  const gates: GateElement[] = [];
-  for (const gate of read.gates) {
-    const element = { type: gate.type, index: gate.index, label: gate.label };
-    const sources = gate.inputNodes.flatMap((node, k) => {
-      const pinName = gate.inputNodes.length === 1 ? "input" : `input ${k + 1}`;
-      const source = resolve(element, pinName, node);
-      return source === undefined ? [] : [source];
-    });
-    gates.push({ ...gate, sources });
-  }
-  const outputs: OutputElement[] = [];
-  for (const output of read.outputs) {
-    const element = {
-      type: "Output",
-      index: output.index,
-      label: output.label,
+  const cone = (outputSids: readonly string[]): ConeResult => {
+    const faulted = new Set<string>();
+    const problems: PinProblem[] = [];
+    const coneNets = new Set<number>();
+    const reached = new Set<string>();
+    const resolvedGates = new Map<string, GateElement>();
+    const resolvedOutputs: OutputElement[] = [];
+    const pending: string[] = [];
+    const report = (problem: PinProblem): void => {
+      problems.push(problem);
+      if (problem.source.kind === "faulty") {
+        for (const sid of problem.source.sids) faulted.add(sid);
+      }
     };
-    const source = resolve(element, "input", output.node);
-    if (source !== undefined) outputs.push({ ...output, source });
+    const follow = (sources: readonly string[]): void => {
+      pending.push(...sources);
+    };
+
+    for (const sid of outputSids) {
+      if (read.faults.has(sid)) {
+        faulted.add(sid);
+        continue;
+      }
+      const output = read.outputs.get(sid);
+      if (output === undefined) continue;
+      coneNets.add(nets.find(output.node));
+      const [source] = resolvePins(
+        sid,
+        [{ name: "input", node: output.node }],
+        report,
+      );
+      if (source === undefined) continue;
+      resolvedOutputs.push({ ...output, source });
+      follow([source]);
+    }
+    for (let sid = pending.pop(); sid !== undefined; sid = pending.pop()) {
+      if (reached.has(sid)) continue;
+      reached.add(sid);
+      const input = read.inputs.get(sid);
+      if (input !== undefined) {
+        coneNets.add(nets.find(input.node));
+        continue;
+      }
+      const gate = read.gates.get(sid);
+      if (gate === undefined) continue;
+      coneNets.add(nets.find(gate.outputNode));
+      for (const node of gate.inputNodes) coneNets.add(nets.find(node));
+      const sources = resolvePins(sid, pinsOfGate(gate), report);
+      resolvedGates.set(sid, { ...gate, sources });
+      follow(sources);
+    }
+    // A broken pin sitting on a net the cone uses changes that net, whoever owns the pin.
+    for (const [sid, fault] of read.faults) {
+      if (fault.node !== null && coneNets.has(nets.find(fault.node))) {
+        faulted.add(sid);
+      }
+    }
+
+    const issues = [
+      ...[...faulted]
+        .toSorted((a, b) => (read.order.get(a) ?? 0) - (read.order.get(b) ?? 0))
+        .flatMap((sid) => read.faults.get(sid)?.issue ?? []),
+      ...wiringIssues(problems),
+      ...ambiguousWiring(coneNets),
+    ];
+    if (issues.length > 0) return { ok: false, issues: capIssues(issues) };
+    const inFileOrder = <T extends { sid: string }>(items: Iterable<T>): T[] =>
+      [...items].toSorted(
+        (a, b) => (read.order.get(a.sid) ?? 0) - (read.order.get(b.sid) ?? 0),
+      );
+    return {
+      ok: true,
+      model: {
+        inputs: inFileOrder(
+          [...read.inputs.values()].filter((input) => reached.has(input.sid)),
+        ),
+        outputs: resolvedOutputs,
+        gates: inFileOrder(resolvedGates.values()),
+      },
+    };
+  };
+
+  /** Floating and contended pins in file order, gates before outputs; one contention per net. */
+  const wiringIssues = (problems: readonly PinProblem[]): ImportIssue[] => {
+    const key = (problem: PinProblem): number => {
+      const isOutput = read.outputs.has(problem.reader);
+      return (
+        (isOutput ? read.order.size : 0) + (read.order.get(problem.reader) ?? 0)
+      );
+    };
+    const contended = new Set<number>();
+    return problems
+      .map((problem, position) => ({ problem, position }))
+      .toSorted(
+        (a, b) => key(a.problem) - key(b.problem) || a.position - b.position,
+      )
+      .flatMap(({ problem }) => {
+        if (problem.source.kind === "contention") {
+          const root = nets.find(problem.node);
+          if (contended.has(root)) return [];
+          contended.add(root);
+        }
+        return problemIssue(problem) ?? [];
+      });
+  };
+
+  const ambiguousWiring = (coneNets: ReadonlySet<number>): ImportIssue[] => {
+    const seen = new Set<WiringContact>();
+    const issues: ImportIssue[] = [];
+    for (const net of coneNets) {
+      const contact = merges.contactFor(net);
+      if (contact === undefined || seen.has(contact)) continue;
+      seen.add(contact);
+      issues.push(contactIssue(contact));
+    }
+    return issues;
+  };
+
+  const describeNode = (node: number): string => {
+    const claim = claimed.get(node);
+    const record =
+      claim === undefined ? undefined : read.records.get(claim.sid);
+    if (claim === undefined || record === undefined) {
+      return nets.strays.includes(node)
+        ? `A pin node no element owns (allNodes[${node}])`
+        : `A wire bend (allNodes[${node}])`;
+    }
+    return `${describe(record)} ${portName(claim.port)}`;
+  };
+  const contactIssue = (contact: WiringContact): ImportIssue => {
+    const where = `(${contact.x}, ${contact.y})`;
+    const first = describeNode(contact.node);
+    const consequence =
+      "CircuitVerse's editor joins them when it opens the file, so it wouldn't run the wiring this file saves. Move them apart in CircuitVerse and export again.";
+    return error(
+      "AMBIGUOUS_WIRING",
+      contact.kind === "coincide"
+        ? `${first} and ${lowerFirst(describeNode(contact.other))} sit at the same point ${where} but are saved on different wires. ${consequence}`
+        : `${first} sits on a wire of another net at ${where}. ${consequence}`,
+    );
+  };
+
+  const outsideNotices = (model: ScopeModel): ImportIssue[] => {
+    const inside = new Set<string>([
+      ...model.inputs.map((input) => input.sid),
+      ...model.gates.map((gate) => gate.sid),
+      ...model.outputs.map((output) => output.sid),
+    ]);
+    const problems: PinProblem[] = [];
+    const report = (problem: PinProblem): void => {
+      if (problem.source.kind !== "faulty") problems.push(problem);
+    };
+    for (const gate of read.gates.values()) {
+      if (!inside.has(gate.sid))
+        resolvePins(gate.sid, pinsOfGate(gate), report);
+    }
+    for (const output of read.outputs.values()) {
+      if (!inside.has(output.sid)) {
+        resolvePins(output.sid, [{ name: "input", node: output.node }], report);
+      }
+    }
+    const faults = [...read.faults]
+      .filter(([sid]) => !inside.has(sid))
+      .toSorted(
+        ([a], [b]) => (read.order.get(a) ?? 0) - (read.order.get(b) ?? 0),
+      )
+      .map(([, fault]) => fault.issue);
+    return capIssues(
+      [...faults, ...wiringIssues(problems)].map(
+        (problem): ImportIssue => ({
+          ...problem,
+          severity: "notice",
+          message: `Not part of the selected outputs, so it was left out: ${problem.message}`,
+        }),
+      ),
+    );
+  };
+
+  return { inputs, outputs, gates, cone, outsideNotices };
+}
+
+interface PinProblem {
+  /** sid of the element whose input pin it is. */
+  reader: string;
+  pin: string;
+  node: number;
+  source: Exclude<NetDriver, { kind: "driven" }>;
+}
+
+/** "output", "input", "input 2": a saved port name as the messages say it. */
+function portName(port: string): string {
+  if (port === "output1") return "output";
+  if (port === "inp1") return "input";
+  const indexed = /^inp\[(\d+)\]$/.exec(port);
+  return indexed ? `input ${Number(indexed[1]) + 1}` : port;
+}
+
+function lowerFirst(text: string): string {
+  return /^A [a-z]/.test(text) ? `a${text.slice(1)}` : text;
+}
+
+/** "an input count", "a bit width". */
+function withArticle(noun: string): string {
+  return /^[aeiou]/i.test(noun) ? `an ${noun}` : `a ${noun}`;
+}
+
+/** What the loader's cleanup did to pin nodes no element owns, said as CircuitVerse does it. */
+function loaderNotices(nets: Nets): ImportIssue[] {
+  const notices: ImportIssue[] = [];
+  if (nets.dropped.length > 0) {
+    notices.push(
+      notice(
+        "DROPPED_NODES",
+        `Dropped ${count(nets.dropped.length, "pin node")} that no element owns, as CircuitVerse does when it loads the file.`,
+      ),
+    );
   }
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, value: { inputs: read.inputs, outputs, gates } };
+  for (const node of nets.strays) {
+    notices.push(
+      notice(
+        "STRAY_NODE_KEPT",
+        `Kept allNodes[${node}], a pin node no element owns, with its wires. CircuitVerse's loader skips the first node after it deletes one, so this node stays and still joins the wires it touches.`,
+      ),
+    );
+  }
+  return notices;
 }
 
 function unsupportedIssue(
@@ -738,11 +1137,14 @@ function portSummaries(
   type: "Input" | "Output",
 ): PortSummary[] {
   const records = groups.find((group) => group.type === type)?.records ?? [];
-  return records.map((record) => ({
-    index: record.index,
-    label: record.label,
-    bitWidth: readInt(constructorParamsOf(record)?.[1]) ?? null,
-  }));
+  return records.map((record) => {
+    const saved = constructorParamsOf(record)?.[1];
+    return {
+      index: record.index,
+      label: record.label,
+      bitWidth: saved === undefined ? 1 : (readInt(saved) ?? null),
+    };
+  });
 }
 
 function ignoredKeyNotices(keys: readonly string[]): ImportIssue[] {
@@ -785,6 +1187,7 @@ function failed<T>(
   code: ImportIssueCode,
   message: string,
   record: CvRecord,
+  node: number | null = null,
 ): Read<T> {
-  return { ok: false, issue: error(code, message, record) };
+  return { ok: false, fault: { issue: error(code, message, record), node } };
 }

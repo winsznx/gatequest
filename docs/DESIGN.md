@@ -45,7 +45,7 @@ Theme switching sets `data-theme="light|dark"` on `<html>` before first paint (i
 - **Geist Sans** for all UI and headlines. **JetBrains Mono** only for machine values: bits, packed bytes, addresses, circuit ids, block numbers, calldata. Never for decorative labels.
 - Scale: H1 52/56px desktop, 34/40px mobile, weight 600, tracking -0.02em. H2 28/34px. H3 18/24px weight 600. Body 15/24px. Controls 14/20px weight 500. Metadata 12–13px.
 - Sentence case everywhere. No all-caps labels, no eyebrow labels above headings, no arrows appended to button text.
-- Line length under 72 characters for prose.
+- Line length under 72 characters for prose: `max-w-measure` (32em, about 68 characters of Geist at any size). `ch` is the width of "0", which is wider than most Geist letters, so `65ch` let 15px prose run to 90 characters.
 
 ## Space, shape, depth
 
@@ -56,15 +56,15 @@ Theme switching sets `data-theme="light|dark"` on `<html>` before first paint (i
 
 ## Layout
 
-Desktop workshop (≥1280px): scene 50%, wiring board 30%, inspector 20%, with the cause-and-effect strip pinned below.
+Desktop workshop (≥1280px): scene 35%, wiring board 45%, inspector 20% (at least 15rem), with the cause-and-effect strip pinned below. The board takes the larger share so every mission opens, and its worked solution loads, with all parts in view at the legible board scale (0.75, 9px labels). At the earlier 50/30/20 split a 1280 to 1440px board was about 350 to 406px wide, which left the output terminal off the board and made "Fit the circuit" shrink labels to about 6px (design review, 2026-10-19; `apps/web/lib/mission-boards.test.ts` holds the missions to this).
 
 ```text
 ┌ GateQuest ─ Play  Modules  Import  Proof ───────────────────── theme  wallet ┐
-├──────────────────────────────┬───────────────────┬───────────────────────────┤
-│ Machine scene                │ Wiring board       │ Inspector                 │
-│ belt, sensors, logic bay,    │ palette  canvas    │ truth table               │
-│ gate; toggles live here      │ (NAND, modules)    │ source + X Layer compare  │
-├──────────────────────────────┴───────────────────┴───────────────────────────┤
+├──────────────────────────┬─────────────────────────────┬─────────────────────┤
+│ Machine scene            │ Wiring board                │ Inspector           │
+│ belt, sensors, logic     │ palette  canvas             │ truth table         │
+│ bay, gate; toggles here  │ (NAND, modules)             │ source + X Layer    │
+├──────────────────────────┴─────────────────────────────┴─────────────────────┤
 │ Sensor A=1 · Sensor B=0 → Circuit output 0 → Gate closed (local preview)     │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -103,4 +103,4 @@ Plain verbs, sentence case, no filler. A button says what happens ("Check on X L
 
 ## Accessibility floor
 
-Visible focus ring (2px `--signal-hi-ink`, 2px offset) on every interactive element. Full keyboard path for the core task. `prefers-reduced-motion` respected. Text contrast 4.5:1, graphics 3:1. Scenes have an accessible text equivalent that is generated from the same evaluation object as the animation. No autoplay audio.
+Visible focus ring (2px `--signal-hi-ink`, 2px offset) on every interactive element, and on every element that takes focus by script. Full keyboard path for the core task. A control keeps focus while its own action runs, and focus never scrolls under the sticky strip. On phones every control is at least 44px tall. `prefers-reduced-motion` respected. Text contrast 4.5:1, graphics 3:1. Scenes have an accessible text equivalent that is generated from the same evaluation object as the animation. No autoplay audio.

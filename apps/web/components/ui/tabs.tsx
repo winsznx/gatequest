@@ -112,7 +112,7 @@ export function Tabs({
               disabled={item.disabled}
               onClick={() => select(item.id)}
               className={cx(
-                "relative -mb-px inline-flex h-10 items-center justify-center gap-2 px-3 text-control transition-colors duration-150 disabled:cursor-not-allowed disabled:text-graphite/60",
+                "relative -mb-px inline-flex h-10 items-center justify-center gap-2 px-3 text-control transition-colors duration-150 disabled:cursor-not-allowed disabled:text-graphite/60 max-sm:h-11",
                 fit && "flex-1",
                 selected
                   ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-signal-hi-ink"

@@ -12,12 +12,14 @@ import {
   type MachineState,
   packedInputs,
 } from "@/lib/machine-state";
+import { failoverNote, rpcHost } from "@/lib/rpc-host";
 import {
   formatBlock,
   formatElapsed,
   formatLatency,
   sentenceCase,
 } from "./format";
+import type { BayContents } from "./types";
 import { type ClockReading, elapsedSince, useClock } from "./use-clock";
 
 type Tone = "plain" | "idle" | "pending" | "caution" | "fault";
@@ -53,7 +55,7 @@ function lampFor(value: Signal | undefined): LampTone {
   return value === 1 ? "hi" : "off";
 }
 
-/** Output values in pin order. Position is the identity of each bit. */
+/** Output values in pin order. Position is the identity of each bit: imported labels can repeat. */
 function Values({
   values,
   labels,
@@ -65,7 +67,14 @@ function Values({
     <span className="inline-flex gap-1">
       {values.map((value, position) => {
         const label = labels[position] ?? `Output ${position + 1}`;
-        return <ValuePill key={label} value={value} label={label} size="sm" />;
+        return (
+          <ValuePill
+            key={`${position}:${label}`}
+            value={value}
+            label={label}
+            size="sm"
+          />
+        );
       })}
     </span>
   );
@@ -102,9 +111,12 @@ function Cell({ label, tone, lamp, children }: CellProps): ReactElement {
 function LocalReadout({
   state,
   mismatch,
+  emptyBay,
 }: {
   state: MachineState;
   mismatch: boolean;
+  /** Nothing is in the logic bay, so the readout says how to fill it. */
+  emptyBay: boolean;
 }): ReactElement {
   const outputs = state.local.outputs;
   const floating = outputs.some((value) => value === null);
@@ -125,6 +137,10 @@ function LocalReadout({
       </div>
       {mismatch ? (
         <p className="text-fault-ink">Disagrees with X Layer</p>
+      ) : emptyBay ? (
+        <p className="text-caution-ink">
+          Nothing in the logic bay. Install a module from the tray.
+        </p>
       ) : floating ? (
         <p className="text-caution-ink">No signal on the output</p>
       ) : (
@@ -155,8 +171,9 @@ function ChainReadout({
   comparable,
   clock,
 }: ChainReadoutProps): ReactElement {
+  // Wraps rather than truncates, so the processor's name is never cut off.
   const heading = (
-    <p className="truncate text-meta font-medium text-ink">
+    <p className="text-meta font-medium text-ink wrap-anywhere">
       X Layer{" "}
       <span className="font-normal text-graphite">{chain.target.label}</span>
     </p>
@@ -186,6 +203,7 @@ function ChainReadout({
 
   if (read.status === "done") {
     const { evaluation } = read;
+    const failover = failoverNote(evaluation.rpcUrl);
     return (
       <Cell
         label="X Layer result"
@@ -207,7 +225,16 @@ function ChainReadout({
           At block <Mono>{formatBlock(evaluation.blockNumber)}</Mono>
         </p>
         <p>
-          {inputs}, round trip{" "}
+          {inputs}
+          {read.elapsedMs === undefined ? null : (
+            <>
+              , answered in <Mono>{formatLatency(read.elapsedMs)}</Mono>
+            </>
+          )}
+        </p>
+        <p className="wrap-anywhere">
+          Answered by <Mono>{rpcHost(evaluation.rpcUrl)}</Mono>
+          {failover ? ` ${failover}` : null}, eth_call{" "}
           <Mono>{formatLatency(evaluation.latencyMs)}</Mono>
         </p>
         {comparable ? (
@@ -243,6 +270,7 @@ function ChainReadout({
 
 interface SceneReadoutsProps {
   state: MachineState;
+  bay: BayContents;
   className?: string;
 }
 
@@ -253,6 +281,7 @@ interface SceneReadoutsProps {
  */
 export function SceneReadouts({
   state,
+  bay,
   className,
 }: SceneReadoutsProps): ReactElement {
   const read = currentChainRead(state);
@@ -266,7 +295,11 @@ export function SceneReadouts({
   if (state.chain === null) {
     return (
       <div className={cx("border-t border-rule p-3", className)}>
-        <LocalReadout state={state} mismatch={false} />
+        <LocalReadout
+          state={state}
+          mismatch={false}
+          emptyBay={bay.kind === "empty"}
+        />
       </div>
     );
   }
@@ -278,7 +311,11 @@ export function SceneReadouts({
         className,
       )}
     >
-      <LocalReadout state={state} mismatch={mismatch} />
+      <LocalReadout
+        state={state}
+        mismatch={mismatch}
+        emptyBay={bay.kind === "empty"}
+      />
       <span
         aria-hidden="true"
         className={cx(

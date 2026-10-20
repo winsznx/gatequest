@@ -6,6 +6,7 @@ export default defineConfig({
       "packages/*/src/**/*.test.ts",
       "tests/oracle/**/*.test.ts",
       "apps/web/lib/**/*.test.ts",
+      "apps/web/components/**/*.test.ts",
     ],
     environment: "node",
     // No test on this default needs more than about 0.2 s of CPU, but the suite shares the

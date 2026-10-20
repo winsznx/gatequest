@@ -9,6 +9,8 @@ import {
   nextFreeSlot,
   nodeFootprint,
   nodeGeometry,
+  offViewSentence,
+  offViewSide,
   panViewBox,
   pinPosition,
   rectsIntersect,
@@ -445,5 +447,49 @@ describe("panViewBox", () => {
       width: 100,
       height: 50,
     });
+  });
+});
+
+describe("offViewSide", () => {
+  const view = { x: 0, y: 0, width: 100, height: 100 };
+
+  it("is null for a part that shows, even in part", () => {
+    expect(
+      offViewSide({ x: 90, y: 10, width: 40, height: 20 }, view),
+    ).toBeNull();
+  });
+
+  it("names the side a hidden part lies on", () => {
+    // #given parts past each edge of the view
+    const parts = [
+      { x: 120, y: 10, width: 40, height: 20 },
+      { x: -60, y: 10, width: 40, height: 20 },
+      { x: 10, y: 130, width: 40, height: 20 },
+      { x: 10, y: -40, width: 40, height: 20 },
+    ];
+    // #when each is placed against the view
+    const sides = parts.map((part) => offViewSide(part, view));
+    // #then each side is named
+    expect(sides).toEqual(["right", "left", "below", "above"]);
+  });
+});
+
+describe("offViewSentence", () => {
+  it("names one hidden terminal and where it is", () => {
+    expect(offViewSentence([{ label: "Gate", side: "right" }])).toBe(
+      "Gate is off to the right.",
+    );
+  });
+
+  it("groups hidden terminals by side", () => {
+    expect(
+      offViewSentence([
+        { label: "Sensor A", side: "above" },
+        { label: "Sensor B", side: "above" },
+        { label: "Gate", side: "right" },
+      ]),
+    ).toBe(
+      "Sensor A and Sensor B are above the view, and Gate is off to the right.",
+    );
   });
 });

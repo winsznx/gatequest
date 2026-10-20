@@ -23,6 +23,9 @@ import {
   circuitBounds,
   FIT_LEGIBLE_SCALE,
   fitViewBox,
+  nodeFootprint,
+  offViewSentence,
+  offViewSide,
   type Rect,
   zoomViewBox,
 } from "@/lib/editor-geometry";
@@ -181,6 +184,15 @@ export function CircuitEditor({
   // means the inputs are in view and the rest is a pan away.
   const followed = fitViewBox(bounds, boardSize, FIT_LEGIBLE_SCALE);
   const view = pinnedView ?? followed;
+  // A wide board at a legible scale can leave a terminal, such as the gate, out of sight.
+  const offView =
+    boardSize === null || listMode
+      ? []
+      : circuit.nodes.flatMap((node) => {
+          if (node.kind !== "INPUT" && node.kind !== "OUTPUT") return [];
+          const side = offViewSide(nodeFootprint(node), view);
+          return side === null ? [] : [{ label: nodeLabel(node), side }];
+        });
 
   // Undo can take away what the selection or the picked pin points at.
   const liveSelection: EditorSelection =
@@ -590,6 +602,18 @@ export function CircuitEditor({
                 {readOnly
                   ? "This circuit has no parts."
                   : "Add a NAND gate to start."}
+              </p>
+            )}
+            {offView.length > 0 && !livePending && (
+              <p className="absolute top-3 right-3 left-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-rule bg-paper px-3 py-1.5 text-meta sm:left-auto">
+                <span>{offViewSentence(offView)}</span>
+                <button
+                  type="button"
+                  className="font-medium text-signal-hi-ink underline-offset-2 hover:underline"
+                  onClick={fitCircuit}
+                >
+                  Fit the circuit
+                </button>
               </p>
             )}
             {livePending && (

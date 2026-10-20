@@ -156,6 +156,13 @@
 
   --ease-settle: cubic-bezier(0.2, 0, 0, 1);
   --ease-machine: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /*
+   * The prose measure (max-w-measure). In em, so it holds about 68 characters at any text
+   * size: Geist's average character is about 0.47em wide, and 65ch (max-w-measure) let 15px
+   * prose run to 90 characters because "0" is wider than most letters.
+   */
+  --container-measure: 32em;
 }
 
 @utility page-width {
@@ -173,6 +180,12 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /*
+     * A sticky strip pinned to the bottom of the viewport (the workshop's cause-and-effect
+     * strip) sets --sticky-bottom to its height, so a control that takes focus scrolls into
+     * view above it instead of under it.
+     */
+    scroll-padding-bottom: var(--sticky-bottom, 0px);
   }
 
   body {

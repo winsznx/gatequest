@@ -91,7 +91,7 @@ function Section({
         {title}
       </h2>
       {description ? (
-        <p className="mt-2 max-w-prose text-graphite">{description}</p>
+        <p className="mt-2 max-w-measure text-graphite">{description}</p>
       ) : null}
       <div className="mt-6">{children}</div>
     </section>
@@ -125,7 +125,7 @@ export default function StyleguidePage(): ReactElement {
 function StyleguideParts(): ReactElement {
   return (
     <div className="page-width py-12 md:py-16">
-      <header className="max-w-prose">
+      <header className="max-w-measure">
         <h1 className="text-h1 md:text-h1-lg">Style guide</h1>
         <p className="mt-4 text-graphite">
           Internal reference for the parts GateQuest is built from, each shown
@@ -176,7 +176,7 @@ function StyleguideParts(): ReactElement {
               <p className="text-h3">Truth table</p>
             </SpecimenRow>
             <SpecimenRow label="Body 15/24">
-              <p className="max-w-prose">
+              <p className="max-w-measure">
                 Toggle both sensors. The door lifts only when sensor A and
                 sensor B are on, because the circuit in the logic bay is an AND
                 built from NAND gates.

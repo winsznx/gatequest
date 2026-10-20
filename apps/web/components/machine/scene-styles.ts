@@ -1,6 +1,8 @@
-import "./machine-scene.css";
-
-/** Class names defined in machine-scene.css. Importing this map also loads the stylesheet. */
+/**
+ * Class names defined in machine-scene.css. The root layout loads that stylesheet for every
+ * page: as a route's own stylesheet, Next's prefetching preloaded it on pages that never use
+ * it, and the browser warned about every one.
+ */
 export const styles = {
   beam: "gqm-beam",
   cableCasing: "gqm-cable-casing",

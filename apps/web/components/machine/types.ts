@@ -16,6 +16,8 @@ export interface ModuleChipData {
 export type BayContents =
   | { kind: "empty" }
   | { kind: "draft"; gateCount: number }
+  /** A circuit read from a file, such as a CircuitVerse import, before the learner edits it. */
+  | { kind: "imported"; gateCount: number }
   | { kind: "module"; chip: ModuleChipData };
 
 export interface MachineSceneProps {
@@ -23,5 +25,12 @@ export interface MachineSceneProps {
   onToggleInput: (index: number) => void;
   bay: BayContents;
   onBayActivate?: () => void;
+  /** What pressing the bay does, added to its accessible name: "Press to install OR #2 on Cerebr". */
+  bayActionLabel?: string;
+  /**
+   * Whether the scene's live region speaks. False holds announcements, for example while
+   * the machine steps through every case; the settled state is announced once it is true.
+   */
+  announce?: boolean;
   className?: string;
 }

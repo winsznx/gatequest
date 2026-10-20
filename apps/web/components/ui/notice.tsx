@@ -52,13 +52,19 @@ export interface NoticeProps {
   action?: ReactNode;
   /**
    * Announce it when it appears. Faults interrupt (role="alert"), other tones
-   * wait their turn (role="status"). Leave off for notices present on load.
+   * wait their turn (role="status"). Only the title and text are announced, not
+   * the buttons. Leave off for notices present on load.
    */
   live?: boolean;
   onDismiss?: () => void;
   className?: string;
 }
 
+/**
+ * In a wide column the icon hangs in its own gutter. In a narrow one, such as the
+ * workshop inspector, it sits inline with the title and the text drops to meta size,
+ * so the body keeps a readable line instead of two or three words.
+ */
 export function Notice({
   tone,
   title,
@@ -72,31 +78,46 @@ export function Notice({
   const role = live ? (tone === "fault" ? "alert" : "status") : undefined;
   return (
     <div
-      role={role}
       data-tone={tone}
-      className={cx("flex gap-3 rounded-control border p-3", box, className)}
+      className={cx("@container rounded-control border p-3", box, className)}
     >
-      <Icon size={18} className={cx("mt-[3px] shrink-0", icon)} />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium text-ink">{title}</div>
-        {children !== undefined ? (
-          <div className="mt-0.5 text-graphite">{children}</div>
-        ) : null}
-        {action !== undefined ? (
-          <div className="mt-3 flex flex-wrap gap-2">{action}</div>
+      <div className="flex gap-3">
+        <Icon
+          size={18}
+          className={cx("mt-[3px] hidden shrink-0 @min-[22rem]:block", icon)}
+        />
+        <div className="min-w-0 flex-1 text-meta @min-[22rem]:text-body">
+          <div role={role} className="max-w-measure">
+            <div className="font-medium text-ink">
+              <Icon
+                size={16}
+                className={cx(
+                  "mr-1.5 inline-block align-[-3px] @min-[22rem]:hidden",
+                  icon,
+                )}
+              />
+              {title}
+            </div>
+            {children !== undefined ? (
+              <div className="mt-0.5 text-graphite">{children}</div>
+            ) : null}
+          </div>
+          {action !== undefined ? (
+            <div className="mt-3 flex flex-wrap gap-2">{action}</div>
+          ) : null}
+        </div>
+        {onDismiss ? (
+          <IconButton
+            label="Dismiss"
+            size="sm"
+            tooltip={false}
+            onClick={onDismiss}
+            className="-mt-1 -mr-1"
+          >
+            <IconClose />
+          </IconButton>
         ) : null}
       </div>
-      {onDismiss ? (
-        <IconButton
-          label="Dismiss"
-          size="sm"
-          tooltip={false}
-          onClick={onDismiss}
-          className="-mt-1 -mr-1"
-        >
-          <IconClose />
-        </IconButton>
-      ) : null}
     </div>
   );
 }

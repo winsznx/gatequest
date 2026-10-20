@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement, type Ref, useId, useRef } from "react";
+import { type ReactElement, type Ref, useId, useRef, useState } from "react";
 import { cx } from "@/components/ui/class-names";
 import {
   ActuatorTag,
@@ -101,32 +101,47 @@ interface TrafficProps {
   stopped: boolean;
 }
 
-/** Parcels on the belt. They queue at a shut door and only move while travelling. */
+/**
+ * Parcels on the belt. They queue at a shut door and only move while travelling. Once a
+ * shut door or a stopped machine has brought every parcel to rest, the frame loop sleeps
+ * until the door or the machine changes.
+ */
 function GateTraffic({ doorOpen, stopped }: TrafficProps): ReactElement {
   const reduceMotion = useReducedMotion();
   const visible = usePageVisible();
   const belt = useRef<GateBelt | null>(null);
   const slots = useRef<(SVGGElement | null)[]>([]);
   const tread = useRef<SVGLineElement | null>(null);
+  const situation = `${doorOpen}:${stopped}`;
+  /** The door and machine state the belt came to rest in; it sleeps while they hold. */
+  const [restingIn, setRestingIn] = useState<string | null>(null);
 
-  useAnimationFrame((deltaMs, now) => {
-    belt.current ??= createGateBelt(POOL_IDS.length, doorOpen);
-    const sim = belt.current;
-    if (!stepGateBelt(sim, { doorOpen, stopped, now, deltaMs })) return;
-    sim.parcels.forEach((parcel, index) => {
-      const slot = slots.current[index];
-      if (!slot) return;
-      slot.style.visibility = parcel.live ? "visible" : "hidden";
-      slot.setAttribute(
-        "transform",
-        `translate(${parcel.x.toFixed(2)} ${PARCEL_Y})`,
+  useAnimationFrame(
+    (deltaMs, now) => {
+      belt.current ??= createGateBelt(POOL_IDS.length, doorOpen);
+      const sim = belt.current;
+      if (!stepGateBelt(sim, { doorOpen, stopped, now, deltaMs })) {
+        // An open door always lets the next parcel through, so only a shut door or a stopped
+        // machine can hold the belt still for good. The first frame has no time to move in.
+        if (stopped || (!doorOpen && deltaMs > 0)) setRestingIn(situation);
+        return;
+      }
+      sim.parcels.forEach((parcel, index) => {
+        const slot = slots.current[index];
+        if (!slot) return;
+        slot.style.visibility = parcel.live ? "visible" : "hidden";
+        slot.setAttribute(
+          "transform",
+          `translate(${parcel.x.toFixed(2)} ${PARCEL_Y})`,
+        );
+      });
+      tread.current?.setAttribute(
+        "stroke-dashoffset",
+        (-sim.treadOffset).toFixed(2),
       );
-    });
-    tread.current?.setAttribute(
-      "stroke-dashoffset",
-      (-sim.treadOffset).toFixed(2),
-    );
-  }, !reduceMotion && visible);
+    },
+    !reduceMotion && visible && restingIn !== situation,
+  );
 
   if (reduceMotion) {
     return (
@@ -174,6 +189,8 @@ export function LoadingGateScene({
   onToggleInput,
   bay,
   onBayActivate,
+  bayActionLabel,
+  announce,
   className,
 }: MachineSceneProps): ReactElement {
   const door = useActuator(state);
@@ -182,7 +199,13 @@ export function LoadingGateScene({
   const open = door.position === 1;
 
   return (
-    <MachineFrame name="Loading gate" state={state} className={className}>
+    <MachineFrame
+      name="Loading gate"
+      state={state}
+      bay={bay}
+      announce={announce}
+      className={className}
+    >
       <SceneCanvas
         label="Loading gate: a conveyor with sensor posts A and B, a logic bay and a door"
         overlay={
@@ -204,6 +227,7 @@ export function LoadingGateScene({
                 contents={bay}
                 noSignal={door.status === "no-signal"}
                 onActivate={onBayActivate}
+                actionLabel={bayActionLabel}
               />
             </Placed>
           </>

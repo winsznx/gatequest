@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { sentenceCase } from "@/components/machine/format";
 import { type SourceClass, sourceWords } from "@/lib/machine-state";
 import { cx } from "./class-names";
 import {
@@ -36,7 +37,7 @@ const SOURCES: Record<SourceLabelKind, SourceSpec> = {
     origin: "local",
     Icon: IconBrowserModules,
     detail:
-      "Computed in this browser from cached module truth tables. Not evaluated on X Layer.",
+      "Computed in this browser from module truth tables. Not evaluated on X Layer.",
   },
   CHAIN_REFERENCE: {
     origin: "chain",
@@ -97,10 +98,6 @@ const SIZES: Record<SourceLabelSize, string> = {
   sm: "min-h-6 gap-1 px-1.5 text-meta-sm [&_svg]:size-3.5",
   md: "min-h-7 gap-1.5 px-2 text-meta [&_svg]:size-4",
 };
-
-function sentenceCase(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function sourceLabelText(kind: SourceLabelKind): string {
   if (kind === "pending") return "Waiting for X Layer";

@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   actuation,
   isMismatch,
+  liveNarration,
   type MachineState,
   narrate,
+  QUIET_WAIT_MS,
 } from "./machine-state";
 
 const CPU = "0x839bdD6fa7A66416A609A735e11DE5411B98574e" as const;
-const TARGET = { cpu: CPU, id: 1n, label: "published AND module" };
+const TARGET = { cpu: CPU, id: 1n, label: "AND #1 on GateSmith" };
 
 function evaluation(inputs: Bit[], outputs: Bit[]): ChainEvaluation {
   return {
@@ -187,7 +189,7 @@ describe("narrate", () => {
     const text = narrate(state);
     // #then
     expect(text).toBe(
-      "Local preview: gate stays shut; waiting for published AND module on X Layer (inputs 0x01)",
+      "Local preview: gate stays shut; waiting for AND #1 on GateSmith on X Layer (inputs 0x01)",
     );
   });
 
@@ -198,7 +200,7 @@ describe("narrate", () => {
     const text = narrate(state);
     // #then
     expect(text).toBe(
-      "Sensor A=1 · Sensor B=1 → published AND module returned 1 at block 73513287 → gate opens",
+      "Sensor A=1 · Sensor B=1 → AND #1 on GateSmith returned 1 at block 73,513,287 → gate opens",
     );
   });
 
@@ -208,7 +210,16 @@ describe("narrate", () => {
     // #when
     const text = narrate(state);
     // #then
-    expect(text).toContain("different from your circuit");
+    expect(text).toContain("different from your draft");
+  });
+
+  it("does not call a comparison matching when the draft has no output", () => {
+    // #given
+    const state = gate([1, 1], [null], doneRead([1, 1], [1]));
+    // #when
+    const text = narrate(state);
+    // #then
+    expect(text).toContain("but your draft gives no signal to compare");
   });
 
   it("does not mention a chain result recorded for other inputs", () => {
@@ -232,7 +243,8 @@ describe("narrate", () => {
           status: "error",
           inputs: [1, 1],
           code: "RPC_TIMEOUT",
-          message: "the X Layer RPC did not answer in time",
+          message:
+            "No X Layer RPC endpoint answered in time. All 4 were tried.",
           retryable: true,
         },
       },
@@ -241,8 +253,104 @@ describe("narrate", () => {
     // #when
     const text = narrate(state);
     // #then
+    expect(text).toBe("Local preview: gate opens. X Layer didn't answer.");
+  });
+
+  it("calls the comparison the same as the draft only when it is", () => {
+    // #given
+    const state = gate([1, 1], [1], doneRead([1, 1], [1]));
+    // #when
+    const text = narrate(state);
+    // #then
     expect(text).toBe(
-      "Local preview: gate opens. X Layer result unavailable: the X Layer RPC did not answer in time",
+      "Sensor A=1 · Sensor B=1 → Circuit output 1 → gate opens (local preview). AND #1 on GateSmith returned 1 at block 73,513,287, the same as your draft",
     );
+  });
+
+  it("names the local circuit by its subject when one is given", () => {
+    // #given an imported circuit rather than a draft
+    const imported = gate([1, 1], [0], doneRead([1, 1], [1]));
+    imported.local.subject = "the imported circuit";
+    // #when
+    const text = narrate(imported);
+    // #then
+    expect(text).toContain("different from the imported circuit");
+  });
+
+  it("keeps a failed comparison to a few words, leaving the reason to the readout", () => {
+    // #given
+    const state = gate([0, 1], [0], {
+      source: "CHAIN_REFERENCE",
+      target: TARGET,
+      read: {
+        status: "error",
+        inputs: [0, 1],
+        code: "CIRCUIT_NOT_FOUND",
+        message:
+          "That circuit is not available on X Layer. Check the processor address and circuit id.",
+        retryable: false,
+      },
+    });
+    // #when
+    const text = narrate(state);
+    // #then
+    expect(text).toBe(
+      "Sensor A=0 · Sensor B=1 → Circuit output 0 → gate stays shut (local preview). The X Layer read failed.",
+    );
+  });
+});
+
+describe("liveNarration", () => {
+  const pending: MachineState["chain"] = {
+    source: "CHAIN_REFERENCE",
+    target: TARGET,
+    read: { status: "pending", inputs: [1, 0], startedAt: 0 },
+  };
+
+  it("announces nothing while a quick read that drives the machine is on its way", () => {
+    // #given
+    const state = gate([1, 0], [0], pending, "chain");
+    // #when
+    const text = liveNarration(state, { pendingMs: 300 });
+    // #then
+    expect(text).toBe("");
+  });
+
+  it("says it is waiting once a read takes longer than the quiet window", () => {
+    // #given
+    const state = gate([1, 0], [0], pending, "chain");
+    // #when
+    const text = liveNarration(state, { pendingMs: QUIET_WAIT_MS });
+    // #then
+    expect(text).toBe(narrate(state));
+  });
+
+  it("announces the settled answer", () => {
+    // #given
+    const state = gate([1, 1], [1], doneRead([1, 1], [1]), "chain");
+    // #when
+    const text = liveNarration(state, { pendingMs: null });
+    // #then
+    expect(text).toBe(narrate(state));
+  });
+
+  it("announces a local result at once and leaves out a comparison still on its way", () => {
+    // #given
+    const state = gate([1, 0], [0], pending);
+    // #when
+    const text = liveNarration(state, { pendingMs: 200 });
+    // #then
+    expect(text).toBe(
+      "Sensor A=1 · Sensor B=0 → Circuit output 0 → gate stays shut (local preview)",
+    );
+  });
+
+  it("holds every announcement while quiet", () => {
+    // #given
+    const state = gate([1, 1], [1], null);
+    // #when
+    const text = liveNarration(state, { pendingMs: null, quiet: true });
+    // #then
+    expect(text).toBe("");
   });
 });

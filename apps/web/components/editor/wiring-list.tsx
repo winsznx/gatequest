@@ -8,7 +8,7 @@ import type {
   PinRef,
 } from "@gatequest/logic";
 import { nodeLabel, pinKey, pinsOf } from "@gatequest/logic";
-import { type ReactElement, useId, useRef } from "react";
+import { memo, type ReactElement, useId, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cx } from "@/components/ui/class-names";
 import { ValuePill } from "@/components/ui/value-pill";
@@ -19,7 +19,7 @@ import {
   pinShortName,
   rewireInput,
   sourceLabel,
-  sourceOptions,
+  sourceOptionsByInput,
   wireInto,
 } from "@/lib/editor-model";
 import type { PinValues } from "./node-view";
@@ -47,6 +47,62 @@ function readValue(values: PinValues, pin: PinRef): 0 | 1 | null {
   return values?.[pinKey(pin)] ?? null;
 }
 
+interface SourceOption {
+  key: string;
+  label: string;
+  source: PinRef;
+}
+
+interface Menu {
+  input: PinRef;
+  options: SourceOption[];
+}
+
+const NO_OPTIONS: readonly SourceOption[] = [];
+
+interface SourceSelectProps {
+  id: string;
+  /** pinKey of the input this menu wires. */
+  input: string;
+  /** The current source's pinKey, or "" when the pin is not connected. */
+  value: string;
+  options: readonly SourceOption[];
+  onChoose: (input: string, source: string) => void;
+}
+
+/**
+ * One input's menu. A big board renders hundreds of these with thousands of options, and a
+ * switch flip changes only the value pills beside them, so the menus skip that re-render.
+ */
+const SourceSelect = memo(function SourceSelect({
+  id,
+  input,
+  value,
+  options,
+  onChoose,
+}: SourceSelectProps): ReactElement {
+  return (
+    <select
+      id={id}
+      value={value}
+      onChange={(event) => onChoose(input, event.target.value)}
+      className={cx(
+        "h-9 min-w-34 flex-1 rounded-control border bg-paper px-2 text-control max-sm:h-11",
+        value === ""
+          ? "border-caution-ink/50 text-graphite"
+          : "border-rule text-ink",
+      )}
+    >
+      <option value="">Not connected</option>
+      {options.map((option) => (
+        <option key={option.key} value={option.key}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+});
+
 /**
  * The board as a list: every input pin is a menu of the outputs that may drive
  * it, so a circuit can be wired completely without pointing or dragging.
@@ -69,17 +125,36 @@ export function WiringList({
   const hasGates = ordered.some(
     (node) => node.kind === "NAND" || node.kind === "MODULE",
   );
+  // Flipping a switch changes the evaluation but not the circuit, so the menus are reused.
+  const menus = useMemo(() => {
+    const byInput = new Map<string, Menu>();
+    if (readOnly) return byInput;
+    for (const node of circuit.nodes) {
+      for (const pin of pinsOf(node).inputs) {
+        const input = { node: node.id, pin };
+        byInput.set(pinKey(input), { input, options: [] });
+      }
+    }
+    for (const [key, sources] of sourceOptionsByInput(circuit)) {
+      const menu = byInput.get(key);
+      if (!menu) continue;
+      menu.options = sources.map((source) => ({
+        key: pinKey(source),
+        label: sourceText(circuit, source),
+        source,
+      }));
+    }
+    return byInput;
+  }, [circuit, readOnly]);
 
-  function choose(
-    input: PinRef,
-    value: string,
-    options: readonly PinRef[],
-  ): void {
+  function choose(input: string, value: string): void {
+    const menu = menus.get(input);
+    if (!menu) return;
     const source =
       value === ""
         ? null
-        : (options.find((option) => pinKey(option) === value) ?? null);
-    const command = rewireInput(circuit, input, source);
+        : (menu.options.find((option) => option.key === value)?.source ?? null);
+    const command = rewireInput(circuit, menu.input, source);
     if (command) onCommand(command);
   }
 
@@ -89,11 +164,12 @@ export function WiringList({
   }
 
   return (
-    <div className="absolute inset-0 overflow-y-auto px-4 py-4 sm:px-5">
-      <h3 ref={headingRef} tabIndex={-1} className="text-h3 outline-none">
+    <div className="@container absolute inset-0 overflow-y-auto px-4 py-4 sm:px-5">
+      {/* Removing a part sends focus here, so it shows the focus ring like any control. */}
+      <h3 ref={headingRef} tabIndex={-1} className="rounded-chip text-h3">
         Wiring list
       </h3>
-      <p className="mt-1 max-w-prose text-meta text-graphite">
+      <p className="mt-1 max-w-measure text-meta text-graphite">
         {readOnly
           ? "Each input shows the output that drives it."
           : "Each input lists the outputs that can drive it. Choosing one replaces its current wire."}
@@ -164,7 +240,8 @@ export function WiringList({
                   </Button>
                 )}
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {/* Two columns only once the list itself has room: in the narrow board column a select needs the width to show its source. */}
+              <div className="mt-2 grid gap-2 @[34rem]:grid-cols-2">
                 {pinsOf(node).inputs.map((pin) => {
                   const ref: PinRef = { node: node.id, pin };
                   const wire = wireInto(circuit, ref);
@@ -195,7 +272,6 @@ export function WiringList({
                       </p>
                     );
                   }
-                  const options = sourceOptions(circuit, ref);
                   return (
                     <div key={pin} className="flex items-center gap-2">
                       <label
@@ -205,26 +281,13 @@ export function WiringList({
                         <span className="sr-only">{label} </span>
                         {inputName(node, pin)}
                       </label>
-                      <select
+                      <SourceSelect
                         id={id}
+                        input={pinKey(ref)}
                         value={wire ? pinKey(wire.from) : ""}
-                        onChange={(event) =>
-                          choose(ref, event.target.value, options)
-                        }
-                        className={cx(
-                          "h-9 min-w-0 flex-1 rounded-control border bg-paper px-2 text-control",
-                          wire
-                            ? "border-rule text-ink"
-                            : "border-caution-ink/50 text-graphite",
-                        )}
-                      >
-                        <option value="">Not connected</option>
-                        {options.map((option) => (
-                          <option key={pinKey(option)} value={pinKey(option)}>
-                            {sourceText(circuit, option)}
-                          </option>
-                        ))}
-                      </select>
+                        options={menus.get(pinKey(ref))?.options ?? NO_OPTIONS}
+                        onChoose={choose}
+                      />
                       {value}
                     </div>
                   );
@@ -236,7 +299,7 @@ export function WiringList({
       </ol>
 
       {!hasGates && (
-        <p className="mt-4 max-w-prose text-meta text-graphite">
+        <p className="mt-4 max-w-measure text-meta text-graphite">
           {readOnly
             ? "This circuit has no gates."
             : "No gates yet. Add one from the toolbar, then choose its inputs here."}

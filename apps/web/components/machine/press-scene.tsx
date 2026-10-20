@@ -31,7 +31,11 @@ const BUTTONS = [
 const RAIL_X = [344, 110, 548];
 const BAY = { x: 150, y: 92 };
 
-const WORDS: ActuatorWords = { on: "Firing", off: "Holding", frozen: "Frozen" };
+const WORDS: ActuatorWords = {
+  on: "Firing",
+  off: "Holding",
+  frozen: "Press frozen",
+};
 
 const CABLES = [
   {
@@ -100,6 +104,8 @@ export function PressScene({
   onToggleInput,
   bay,
   onBayActivate,
+  bayActionLabel,
+  announce,
   className,
 }: MachineSceneProps): ReactElement {
   const ram = useActuator(state);
@@ -109,7 +115,13 @@ export function PressScene({
   const guardClosed = bits[GUARD] === 1;
 
   return (
-    <MachineFrame name="Stamping press" state={state} className={className}>
+    <MachineFrame
+      name="Stamping press"
+      state={state}
+      bay={bay}
+      announce={announce}
+      className={className}
+    >
       <SceneCanvas
         label="Stamping press: a guard, a left and a right button, a logic bay and the press head"
         overlay={
@@ -123,6 +135,7 @@ export function PressScene({
                 contents={bay}
                 noSignal={ram.status === "no-signal"}
                 onActivate={onBayActivate}
+                actionLabel={bayActionLabel}
               />
             </Placed>
             <Placed x={PRESS_X} y={42}>

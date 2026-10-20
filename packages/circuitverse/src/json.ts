@@ -38,10 +38,18 @@ export function readInt(value: JsonValue | undefined): number | undefined {
   return undefined;
 }
 
-/** A finite coordinate, accepting numeric strings; anything else reads as 0. */
+/**
+ * CircuitVerse canvases span a few thousand units. Coordinates are held to this range so a
+ * crafted value such as 1e308 can't overflow the layout's arithmetic into NaN or lose the
+ * precision that keeps imported parts on the grid and apart.
+ */
+export const COORDINATE_LIMIT = 1_000_000;
+
+/** A finite coordinate, accepting numeric strings and held to ±COORDINATE_LIMIT; anything else reads as 0. */
 export function readCoordinate(value: JsonValue | undefined): number {
   const parsed = typeof value === "string" ? Number(value) : value;
-  return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : 0;
+  if (typeof parsed !== "number" || !Number.isFinite(parsed)) return 0;
+  return Math.min(COORDINATE_LIMIT, Math.max(-COORDINATE_LIMIT, parsed));
 }
 
 /** A label as CircuitVerse shows it; empty or missing labels are null. */
@@ -49,9 +57,14 @@ export function readLabel(value: JsonValue | undefined): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** Short rendering of a JSON value for messages. */
+/**
+ * Short rendering of a JSON value for messages. Lists and objects are named, never
+ * serialised: a file can nest them deeper than JSON.stringify can recurse.
+ */
 export function showValue(value: JsonValue | undefined): string {
   if (value === undefined) return "missing";
+  if (isJsonArray(value)) return "a list";
+  if (isJsonObject(value)) return "an object";
   const text = JSON.stringify(value);
   return text.length > 40 ? `${text.slice(0, 37)}...` : text;
 }

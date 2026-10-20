@@ -24,6 +24,9 @@ import {
 } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 
+/** Board controls get a finger-sized target on a phone; 32px stays for a pointer. */
+const PHONE_TARGET = "max-sm:size-11";
+
 export interface DeleteAction {
   enabled: boolean;
   /** Accessible name, such as "Delete NAND 2". */
@@ -195,6 +198,7 @@ export function EditorToolbar({
           <>
             <IconButton
               size="sm"
+              className={PHONE_TARGET}
               label="Undo"
               shortcut={["Mod", "Z"]}
               tooltipSide="bottom"
@@ -205,6 +209,7 @@ export function EditorToolbar({
             </IconButton>
             <IconButton
               size="sm"
+              className={PHONE_TARGET}
               label="Redo"
               shortcut={["Shift", "Mod", "Z"]}
               tooltipSide="bottom"
@@ -215,6 +220,7 @@ export function EditorToolbar({
             </IconButton>
             <IconButton
               size="sm"
+              className={PHONE_TARGET}
               label={deleteAction.label}
               tooltip={deleteAction.hint}
               shortcut={deleteAction.enabled ? ["Delete"] : undefined}
@@ -229,6 +235,7 @@ export function EditorToolbar({
         )}
         <IconButton
           size="sm"
+          className={PHONE_TARGET}
           label="List view"
           tooltip={
             listMode
@@ -260,17 +267,25 @@ export function ZoomControls({
     <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-control border border-rule bg-paper p-0.5">
       <IconButton
         size="sm"
+        className={PHONE_TARGET}
         label="Zoom out"
         shortcut={["-"]}
         onClick={onZoomOut}
       >
         <IconMinus />
       </IconButton>
-      <IconButton size="sm" label="Zoom in" shortcut={["+"]} onClick={onZoomIn}>
+      <IconButton
+        size="sm"
+        className={PHONE_TARGET}
+        label="Zoom in"
+        shortcut={["+"]}
+        onClick={onZoomIn}
+      >
         <IconPlus />
       </IconButton>
       <IconButton
         size="sm"
+        className={PHONE_TARGET}
         label="Fit the circuit"
         shortcut={["0"]}
         onClick={onFit}

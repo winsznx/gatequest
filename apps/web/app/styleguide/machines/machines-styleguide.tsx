@@ -399,7 +399,7 @@ function MachineStudy({ machine }: { machine: MachineExample }): ReactElement {
         </h2>
         <ExampleBadge />
       </div>
-      <p className="mt-1 max-w-prose text-graphite">{machine.summary}</p>
+      <p className="mt-1 max-w-measure text-graphite">{machine.summary}</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <div className="min-w-0 space-y-3">
@@ -477,7 +477,7 @@ function ThemeStudy(): ReactElement {
       <h2 id="themes-title" className="text-h2 text-ink">
         Light and dark
       </h2>
-      <p className="mt-1 max-w-prose text-graphite">
+      <p className="mt-1 max-w-measure text-graphite">
         The loading gate with a module installed and an example X Layer result.
         Both copies share one state.
       </p>
@@ -525,7 +525,7 @@ function ChipStudy(): ReactElement {
         </h2>
         <ExampleBadge />
       </div>
-      <p className="mt-1 max-w-prose text-graphite">
+      <p className="mt-1 max-w-measure text-graphite">
         Outputs on the top legs, inputs on the bottom legs. The processor and
         owner addresses are placeholders.
       </p>
@@ -576,7 +576,7 @@ function ChipStudy(): ReactElement {
 export function MachinesStyleguide(): ReactElement {
   return (
     <div className="page-width space-y-12 py-12 md:py-16">
-      <header className="max-w-prose">
+      <header className="max-w-measure">
         <h1 className="text-h1 md:text-h1-lg">
           Example states for design review
         </h1>

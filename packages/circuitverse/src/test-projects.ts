@@ -44,6 +44,9 @@ export interface TestScope {
 interface TestNode {
   type: number;
   bitWidth: JsonValue;
+  /** Offset from the owning element for a pin, canvas position for any other node. */
+  x: number;
+  y: number;
   connections: number[];
 }
 
@@ -56,13 +59,35 @@ export function testScope(
   const add = (type: string, record: JsonObject): void => {
     groups.set(type, [...(groups.get(type) ?? []), record]);
   };
-  const place = (type: string): { x: number; y: number } => ({
-    x: type === "Input" ? 0 : type === "Output" ? 400 : 200,
-    y: (groups.get(type)?.length ?? 0) * 60,
-  });
-  const node = (type: number, bitWidth: JsonValue = 1): number => {
-    nodes.push({ type, bitWidth, connections: [] });
+  const placed = { Input: 0, Output: 0, gate: 0, loose: 0 };
+  /**
+   * Every element gets its own row and column, so no two pins share a point and no saved
+   * wire runs straight through another element's pin, which CircuitVerse's editor would join.
+   */
+  const place = (type: string): { x: number; y: number } => {
+    if (type === "Input") {
+      const k = placed.Input++;
+      return { x: -20 * k, y: 60 * k };
+    }
+    if (type === "Output") {
+      const k = placed.Output++;
+      return { x: 600 + 20 * k, y: 60 * k };
+    }
+    const k = placed.gate++;
+    return { x: 200 + 40 * k, y: 60 * k };
+  };
+  const node = (
+    type: number,
+    at: { x: number; y: number },
+    bitWidth: JsonValue = 1,
+  ): number => {
+    nodes.push({ type, bitWidth, ...at, connections: [] });
     return nodes.length - 1;
+  };
+  /** Wire bends and stray pins sit apart from every element and from each other. */
+  const loose = (): { x: number; y: number } => {
+    const k = placed.loose++;
+    return { x: 3001 + 7 * k, y: 3003 + 11 * k };
   };
   const connect = (a: number, b: number): void => {
     nodes[a]?.connections.push(b);
@@ -72,14 +97,14 @@ export function testScope(
     if (source !== null) connect(source, pin);
   };
   const linkedNode = (type: number, linked: readonly number[]): number => {
-    const created = node(type);
+    const created = node(type, loose());
     for (const other of linked) connect(created, other);
     return created;
   };
 
   return {
     input(label, { bitWidth = 1, state = 0 } = {}) {
-      const out = node(1, bitWidth);
+      const out = node(1, { x: 10, y: 0 }, bitWidth);
       add("Input", {
         ...place("Input"),
         objectType: "Input",
@@ -100,12 +125,15 @@ export function testScope(
       return out;
     },
     gate(type, sources, { label = type, inputSize, bitWidth = 1 } = {}) {
-      const pins = sources.map((source) => {
-        const pin = node(0, bitWidth);
+      const pins = sources.map((source, k) => {
+        // CircuitVerse spaces gate inputs 20 units apart on the left edge (AndGate.js).
+        const y =
+          sources.length === 1 ? 0 : -10 * (sources.length - 1) + 20 * k;
+        const pin = node(0, { x: -10, y }, bitWidth);
         feed(source, pin);
         return pin;
       });
-      const out = node(1, bitWidth);
+      const out = node(1, { x: 20, y: 0 }, bitWidth);
       gatePins.set(out, pins);
       add(type, {
         ...place(type),
@@ -132,7 +160,7 @@ export function testScope(
       return out;
     },
     output(label, source, { bitWidth = 1 } = {}) {
-      const pin = node(0, bitWidth);
+      const pin = node(0, { x: -10, y: 0 }, bitWidth);
       feed(source, pin);
       add("Output", {
         ...place("Output"),
@@ -173,8 +201,8 @@ export function testScope(
           subCircuitScopeIds: [],
         },
         allNodes: nodes.map((entry) => ({
-          x: 0,
-          y: 0,
+          x: entry.x,
+          y: entry.y,
           type: entry.type,
           bitWidth: entry.bitWidth,
           label: "",
@@ -226,6 +254,22 @@ export function stringifyNumbers(value: JsonValue): JsonValue {
     );
   }
   return value;
+}
+
+/**
+ * stringifyNumbers for everything but node types. CircuitVerse compares those with ===, so a
+ * file it can run always saves them as numbers.
+ */
+export function stringifyNumbersButNodeTypes(document: JsonValue): JsonValue {
+  const rewritten = stringifyNumbers(document);
+  const scopes = isJsonObject(rewritten) ? rewritten.scopes : undefined;
+  for (const scope of isJsonArray(scopes) ? scopes : []) {
+    const nodes = isJsonObject(scope) ? scope.allNodes : undefined;
+    for (const node of isJsonArray(nodes) ? nodes : []) {
+      if (isJsonObject(node)) node.type = Number(node.type);
+    }
+  }
+  return rewritten;
 }
 
 export function omit(object: JsonObject, keys: readonly string[]): JsonObject {

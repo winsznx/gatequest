@@ -18,6 +18,12 @@ export interface ModuleChipProps {
   size?: ModuleChipSize;
   /** Makes the chip a button, for trays where picking a chip installs it. */
   onClick?: () => void;
+  /**
+   * The button's accessible name when it names an action ("Install AND circuit #1 on
+   * GateSmith"). The button is then an action, not a toggle, so `selected` is not announced.
+   * Without it the name is the chip's credit. Only used with onClick.
+   */
+  actionLabel?: string;
   /** Marks the chip that is currently installed. Only used with onClick. */
   selected?: boolean;
   className?: string;
@@ -115,6 +121,7 @@ export function ModuleChip({
   chip,
   size = "md",
   onClick,
+  actionLabel,
   selected,
   className,
 }: ModuleChipProps): ReactElement {
@@ -126,8 +133,8 @@ export function ModuleChip({
       <button
         type="button"
         onClick={onClick}
-        aria-pressed={selected}
-        aria-label={name}
+        aria-pressed={actionLabel === undefined ? selected : undefined}
+        aria-label={actionLabel ?? name}
         title={name}
         style={style}
         className={cx(
