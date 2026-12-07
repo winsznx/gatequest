@@ -112,13 +112,13 @@ describe("circuit links", () => {
     // #when
     const href = loadingGateHref({ moduleKey: "xor-tapeout-1" });
     // #then
-    expect(href).toBe("/?module=xor-tapeout-1");
+    expect(href).toBe("/bench?module=xor-tapeout-1");
   });
 
   it("names any other circuit by processor and id in the loading gate link", () => {
     // #when
     const href = loadingGateHref({ cpu: CHECKSUMMED, id: 4n });
     // #then
-    expect(href).toBe(`/?cpu=${CHECKSUMMED}&id=4`);
+    expect(href).toBe(`/bench?cpu=${CHECKSUMMED}&id=4`);
   });
 });

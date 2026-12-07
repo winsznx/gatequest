@@ -7,8 +7,8 @@ import {
   liveNarration,
   type MachineState,
 } from "@/lib/machine-state";
-import { SceneReadouts } from "./scene-readouts";
-import type { BayContents } from "./types";
+import { CompactReadout, SceneReadouts } from "./scene-readouts";
+import type { BayContents, ReadoutsVariant } from "./types";
 import { elapsedSince, useClock } from "./use-clock";
 
 interface MachineFrameProps {
@@ -18,6 +18,7 @@ interface MachineFrameProps {
   bay: BayContents;
   /** See MachineSceneProps.announce. */
   announce?: boolean;
+  readouts?: ReadoutsVariant;
   children: ReactNode;
   className?: string;
 }
@@ -53,6 +54,7 @@ export function MachineFrame({
   state,
   bay,
   announce = true,
+  readouts = "full",
   children,
   className,
 }: MachineFrameProps): ReactElement {
@@ -65,7 +67,11 @@ export function MachineFrame({
       )}
     >
       {children}
-      <SceneReadouts state={state} bay={bay} />
+      {readouts === "compact" ? (
+        <CompactReadout state={state} />
+      ) : (
+        <SceneReadouts state={state} bay={bay} />
+      )}
       <LiveNarration state={state} announce={announce} />
     </section>
   );

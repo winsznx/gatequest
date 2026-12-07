@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
 import { cx } from "@/components/ui/class-names";
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
-  /** Shorter words for the phone row, where all six links share 390px. */
+  /** Shorter words for the phone row, which shares 360px with the brand. */
   short?: string;
   /** Path prefixes that count as being inside this section. */
   sections: readonly string[];
@@ -16,8 +16,6 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { href: "/play/loading-gate", label: "Play", sections: ["/play"] },
-  { href: "/modules", label: "Modules", sections: ["/modules", "/m"] },
-  { href: "/import", label: "Import", sections: ["/import"] },
   {
     href: "/teach",
     label: "For teachers",
@@ -25,12 +23,20 @@ const NAV_ITEMS: readonly NavItem[] = [
     sections: ["/teach"],
   },
   { href: "/how", label: "How it works", short: "How", sections: ["/how"] },
+];
+
+/** The reference pages, linked from the footer on every page. */
+export const MORE_ITEMS: readonly NavItem[] = [
+  { href: "/modules", label: "Modules", sections: ["/modules", "/m"] },
+  { href: "/import", label: "Import", sections: ["/import"] },
   { href: "/proof", label: "Proof", sections: ["/proof"] },
+  { href: "/bench", label: "Module bench", sections: ["/bench"] },
+  { href: "/how", label: "How it works", sections: ["/how"] },
 ];
 
 type Current = "page" | "true" | undefined;
 
-function currentFor(pathname: string | null, item: NavItem): Current {
+export function currentFor(pathname: string | null, item: NavItem): Current {
   if (pathname === null) return undefined;
   if (pathname === item.href) return "page";
   const inside = item.sections.some(

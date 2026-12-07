@@ -5,12 +5,12 @@ import { causeSentence, causeStrip, expect, test } from "./fixtures";
 
 const AND = "AND #1 on GateSmith";
 
-test.describe("home bench", () => {
+test.describe("module bench", () => {
   test("installs a module by keyboard and follows X Layer's answer for each toggle", async ({
     page,
     chain,
   }) => {
-    await page.goto("/");
+    await page.goto("/bench");
     const strip = causeSentence(page);
     const machine = page.getByRole("region", { name: "Loading gate" });
 
@@ -80,7 +80,7 @@ test.describe("home bench", () => {
     page,
     chain,
   }) => {
-    await page.goto("/");
+    await page.goto("/bench");
     const strip = causeSentence(page);
     const stale = chain.hold(
       ({ call }) =>
@@ -126,7 +126,7 @@ test.describe("home bench", () => {
     chain,
   }) => {
     chain.setFailure(() => ({ kind: "unreachable" }));
-    await page.goto("/");
+    await page.goto("/bench");
     const strip = causeSentence(page);
     const machine = page.getByRole("region", { name: "Loading gate" });
 
@@ -159,7 +159,7 @@ test.describe("home bench", () => {
   test("goes from the module's details to its page on X Layer and back into the bay", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/bench");
     await page
       .getByRole("button", { name: `Install ${AND}`, exact: true })
       .click();
@@ -172,13 +172,13 @@ test.describe("home bench", () => {
     );
     await expect(
       page
-        .getByRole("navigation", { name: "Main" })
+        .getByRole("navigation", { name: "More" })
         .getByRole("link", { name: "Modules" }),
     ).toHaveAttribute("aria-current", "true");
     await expect(page.getByText("All 4 rows agree.")).toBeVisible();
 
     await page.getByRole("link", { name: "Use in the loading gate" }).click();
-    await expect(page).toHaveURL(/\/\?module=and-gatesmith-1$/);
+    await expect(page).toHaveURL(/\/bench\?module=and-gatesmith-1$/);
     const machine = page.getByRole("region", { name: "Loading gate" });
     await expect(
       machine.getByRole("button", {
@@ -194,7 +194,7 @@ test.describe("home bench", () => {
 
 const GATESMITH_AND = getModule("and-gatesmith-1");
 const LINKED_ID = 99n;
-const LINK = `/?cpu=${GATESMITH_AND.cpu}&id=${LINKED_ID}`;
+const LINK = `/bench?cpu=${GATESMITH_AND.cpu}&id=${LINKED_ID}`;
 
 /** A circuit outside the curated list with the AND module's netlist, on GateSmith's processor. */
 function linkedAnd(answer?: (inputs: readonly Bit[]) => Bit[]): FakeCircuit {
@@ -253,7 +253,7 @@ test.describe("a circuit named by a link", () => {
       const requests = chain.journal.length;
 
       await page
-        .getByRole("navigation", { name: "Main" })
+        .getByRole("navigation", { name: "More" })
         .getByRole("link", { name: "Proof" })
         .click();
       await expect(
@@ -309,7 +309,7 @@ test.describe("timing and announcements", () => {
         ? { kind: "unreachable" }
         : undefined,
     );
-    await page.goto("/");
+    await page.goto("/bench");
     await page
       .getByRole("button", { name: `Install ${AND}`, exact: true })
       .click();
@@ -326,7 +326,7 @@ test.describe("timing and announcements", () => {
     page,
     chain,
   }) => {
-    await page.goto("/");
+    await page.goto("/bench");
     const live = page
       .getByRole("region", { name: "Loading gate" })
       .locator('p[aria-live="polite"]');

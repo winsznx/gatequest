@@ -227,7 +227,7 @@ test.describe("the draft bar", () => {
     await board(page).getByRole("button", { name: "Add NAND" }).click();
     await expect.poll(() => storedNands(page)).toBe(1);
     await page
-      .getByRole("navigation", { name: "Main" })
+      .getByRole("navigation", { name: "More" })
       .getByRole("link", { name: "Proof" })
       .click();
     await expect(

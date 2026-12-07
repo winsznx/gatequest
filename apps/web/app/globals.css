@@ -21,6 +21,14 @@
   --dur-flap: 300ms;
   --dur-press: 220ms;
   --dur-pulse: 250ms;
+
+  /* Chrome heights, so the home page's first and last screens fit the viewport with them. */
+  --site-header-h: 3.5rem;
+  --site-footer-h: 8.5rem;
+
+  @media (width >= 48rem) {
+    --site-footer-h: 3.5rem;
+  }
 }
 
 [data-theme="light"] {

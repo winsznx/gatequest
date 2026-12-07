@@ -191,6 +191,7 @@ export function LoadingGateScene({
   onBayActivate,
   bayActionLabel,
   announce,
+  readouts,
   className,
 }: MachineSceneProps): ReactElement {
   const door = useActuator(state);
@@ -204,6 +205,7 @@ export function LoadingGateScene({
       state={state}
       bay={bay}
       announce={announce}
+      readouts={readouts}
       className={className}
     >
       <SceneCanvas

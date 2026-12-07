@@ -6,6 +6,7 @@ const ROUTES: { path: string; current: Record<string, "page" | "true"> }[] = [
   { path: "/play/loading-gate", current: { Play: "page" } },
   { path: "/play/press", current: { Play: "true" } },
   { path: "/play/free", current: { Play: "true" } },
+  { path: "/bench", current: { "Module bench": "page" } },
   { path: "/modules", current: { Modules: "page" } },
   {
     path: "/m/0x40dd85697dfBBa97887c6dD058d2396eDd83e826/1",
@@ -21,21 +22,20 @@ test.describe("main navigation", () => {
   for (const route of ROUTES) {
     test(`marks the current section on ${route.path}`, async ({ page }) => {
       await page.goto(route.path);
-      const nav = page.getByRole("navigation", { name: "Main" });
-      for (const label of [
-        "Play",
-        "Modules",
-        "Import",
-        "For teachers",
-        "How it works",
-        "Proof",
-      ]) {
-        const link = nav.getByRole("link", { name: label });
-        const expected = route.current[label];
-        if (expected === undefined) {
-          await expect(link).not.toHaveAttribute("aria-current");
-        } else {
-          await expect(link).toHaveAttribute("aria-current", expected);
+      const navs = {
+        Main: ["Play", "For teachers", "How it works"],
+        More: ["Modules", "Import", "Proof", "Module bench", "How it works"],
+      } as const;
+      for (const [name, labels] of Object.entries(navs)) {
+        const nav = page.getByRole("navigation", { name });
+        for (const label of labels) {
+          const link = nav.getByRole("link", { name: label, exact: true });
+          const expected = route.current[label];
+          if (expected === undefined) {
+            await expect(link).not.toHaveAttribute("aria-current");
+          } else {
+            await expect(link).toHaveAttribute("aria-current", expected);
+          }
         }
       }
     });

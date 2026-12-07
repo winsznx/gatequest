@@ -7,7 +7,7 @@ test.describe("CircuitVerse import", () => {
   }) => {
     await page.goto("/import");
     await expect(
-      page.getByRole("navigation", { name: "Main" }).getByRole("link", {
+      page.getByRole("navigation", { name: "More" }).getByRole("link", {
         name: "Import",
       }),
     ).toHaveAttribute("aria-current", "page");

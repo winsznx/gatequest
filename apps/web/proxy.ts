@@ -17,6 +17,7 @@ function segment(raw: string): string | null {
  * for every stray id to the server's cache.
  */
 export function proxy(request: NextRequest): NextResponse {
+  if (request.nextUrl.pathname === "/") return benchLink(request);
   const [, , raw = ""] = request.nextUrl.pathname.split("/");
   const id = segment(raw);
   if (id === UNKNOWN_WORKSHOP || (id !== null && isWorkshopId(id))) {
@@ -29,6 +30,18 @@ export function proxy(request: NextRequest): NextResponse {
   );
 }
 
+/**
+ * Links shared before the home page became the landing page opened the module bench at
+ * /?module= or /?cpu=&id=. They now live at /bench, so such a link is sent there unchanged.
+ */
+function benchLink(request: NextRequest): NextResponse {
+  const { searchParams, search } = request.nextUrl;
+  if (!searchParams.has("module") && !searchParams.has("cpu")) {
+    return NextResponse.next();
+  }
+  return NextResponse.redirect(new URL(`/bench${search}`, request.url), 308);
+}
+
 export const config = {
-  matcher: "/play/:missionId",
+  matcher: ["/", "/play/:missionId"],
 };

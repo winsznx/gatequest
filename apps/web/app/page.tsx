@@ -1,28 +1,28 @@
 import type { Metadata } from "next";
-import { type ReactElement, Suspense } from "react";
-import { HomeIntro } from "@/components/home/home-intro";
-import { HomeNext } from "@/components/home/home-next";
-import { HomeWorkbench } from "@/components/home/home-workbench";
-import { HomeWorkbenchFromLink } from "@/components/home/home-workbench-from-link";
+import type { ReactElement } from "react";
+import { AdderScreen } from "@/components/landing/adder-screen";
+import { CloseScreen } from "@/components/landing/close-screen";
+import { HeroScreen } from "@/components/landing/hero-screen";
+import { ProblemScreen } from "@/components/landing/problem-screen";
+import { SourcesScreen } from "@/components/landing/sources-screen";
+import { StepsScreen } from "@/components/landing/steps-screen";
+import { TeachersScreen } from "@/components/landing/teachers-screen";
 
 export const metadata: Metadata = {
   description:
-    "Flip the sensors on a loading gate, plug in a circuit someone published on X Layer, and watch the gate follow its live answer.",
+    "A digital logic lab on X Layer: wire logic from NAND gates, watch it run a machine, and plug in circuits other people published. No wallet, no sign-up.",
 };
 
-export default function HomePage({
-  searchParams,
-}: PageProps<"/">): ReactElement {
-  const intro = <HomeIntro />;
+export default function HomePage(): ReactElement {
   return (
     <>
-      {/* The prerendered shell holds the bench with an empty bay. Each request streams in the bench for its own ?module= or ?cpu=&id= link, which the browser hydrates. */}
-      <Suspense
-        fallback={<HomeWorkbench intro={intro} link={{ kind: "none" }} />}
-      >
-        <HomeWorkbenchFromLink intro={intro} searchParams={searchParams} />
-      </Suspense>
-      <HomeNext />
+      <HeroScreen />
+      <ProblemScreen />
+      <StepsScreen />
+      <AdderScreen />
+      <SourcesScreen />
+      <TeachersScreen />
+      <CloseScreen />
     </>
   );
 }

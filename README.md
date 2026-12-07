@@ -10,6 +10,13 @@
 
 Live app: **https://gatequest-seven.vercel.app**
 
+<p>
+  <img src="docs/screenshots/home-hero-desktop.png" alt="GateQuest home: a conveyor gate driven by a published AND circuit, labelled X Layer reference with its block" width="68%">
+  <img src="docs/screenshots/home-hero-phone.png" alt="GateQuest home on a phone" width="24%">
+</p>
+
+<img src="docs/screenshots/home-two-author-adder-desktop.png" alt="Parent circuit #125: two REFs to an XOR and an AND published by two other authors" width="93%">
+
 ## On X Layer mainnet (chain 196)
 
 Prepublished parent circuits, taped out by GateQuest and read back with every truth-table row evaluated on chain:

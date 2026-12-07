@@ -80,5 +80,5 @@ export function loadingGateHref(
     "moduleKey" in target
       ? new URLSearchParams({ module: target.moduleKey })
       : new URLSearchParams({ cpu: target.cpu, id: String(target.id) });
-  return `/?${query.toString()}`;
+  return `/bench?${query.toString()}`;
 }

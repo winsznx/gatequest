@@ -33,5 +33,9 @@ export interface MachineSceneProps {
    * the machine steps through every case; the settled state is announced once it is true.
    */
   announce?: boolean;
+  /** "compact" folds the readouts into one line: the label of what drives the machine and its block. */
+  readouts?: ReadoutsVariant;
   className?: string;
 }
+
+export type ReadoutsVariant = "full" | "compact";

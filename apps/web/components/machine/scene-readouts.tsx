@@ -337,3 +337,92 @@ export function SceneReadouts({
     </div>
   );
 }
+
+/** The bits of a read's outputs as the strip writes them: "0", or "1, 0" for two outputs. */
+function bitsText(bits: readonly Signal[]): string {
+  return bits.map((bit) => (bit === null ? "?" : String(bit))).join(", ");
+}
+
+/**
+ * One line under a scene: the label of the result that drives the machine and, for an X Layer
+ * answer, the block it ran at. A chain label appears only once X Layer answered for the inputs
+ * on screen; until then the line says the local preview drives the machine.
+ */
+export function CompactReadout({
+  state,
+  className,
+}: {
+  state: MachineState;
+  className?: string;
+}): ReactElement {
+  const read = currentChainRead(state);
+  const line = compactLine(state, read);
+  return (
+    <div
+      className={cx(
+        "flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 border-t border-rule px-3 py-2",
+        className,
+      )}
+    >
+      <SourceLabel source={line.source} size="sm" />
+      <span
+        className={cx(
+          "text-meta",
+          line.fault ? "text-fault-ink" : "text-graphite",
+        )}
+      >
+        {line.text}
+      </span>
+    </div>
+  );
+}
+
+function compactLine(
+  state: MachineState,
+  read: ChainRead,
+): {
+  source: Parameters<typeof SourceLabel>[0]["source"];
+  text: ReactNode;
+  fault: boolean;
+} {
+  const local = state.local.source;
+  if (state.chain === null) {
+    return { source: local, text: "Computed in this browser", fault: false };
+  }
+  switch (read.status) {
+    case "done":
+      if (isMismatch(state)) {
+        return {
+          source: state.chain.source,
+          text: "X Layer and the module's table disagree, so the machine stops.",
+          fault: true,
+        };
+      }
+      return {
+        source: state.chain.source,
+        text: (
+          <>
+            returned{" "}
+            <span className="font-mono text-ink">
+              {bitsText(read.evaluation.outputs)}
+            </span>{" "}
+            at block{" "}
+            <span className="font-mono text-ink">
+              {formatBlock(read.evaluation.blockNumber)}
+            </span>
+          </>
+        ),
+        fault: false,
+      };
+    case "pending":
+      return {
+        source: "pending",
+        text: "The local preview drives the gate until X Layer answers.",
+        fault: false,
+      };
+    case "error":
+      return { source: "unavailable", text: read.message, fault: false };
+    default:
+      return { source: local, text: "Computed in this browser", fault: false };
+  }
+}

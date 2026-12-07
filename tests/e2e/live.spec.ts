@@ -16,11 +16,11 @@ function blockIn(text: string | null): number {
 }
 
 test(
-  "home installs AND and follows X Layer mainnet's answers",
+  "the module bench installs AND and follows X Layer mainnet's answers",
   { tag: "@live" },
   async ({ page }) => {
     test.skip(!process.env.E2E_LIVE, "Set E2E_LIVE=1 to read X Layer mainnet.");
-    await page.goto("/");
+    await page.goto("/bench");
     const strip = causeSentence(page);
     const result = page
       .getByRole("region", { name: "Loading gate" })
