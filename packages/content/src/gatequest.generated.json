@@ -1,5 +1,56 @@
 {
   "format": "gatequest-seeds/1",
   "processor": null,
-  "compositions": []
+  "compositions": [
+    {
+      "key": "press-interlock",
+      "missionId": "press",
+      "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+      "circuitId": "124",
+      "nIn": 3,
+      "nOut": 1,
+      "netlist": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+      "refs": [
+        {
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "circuitId": "1",
+          "moduleKey": "and-gatesmith-1",
+          "author": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b"
+        }
+      ],
+      "author": "0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d",
+      "tapeoutBlock": 77887081,
+      "tapeoutTx": "0x2448be303ec249d5e398758a6e7bfc56b9c41654521d1f2780b448bf8a19f25c",
+      "truthTable": [[0], [0], [0], [0], [0], [0], [0], [1]],
+      "pinnedAtBlock": 77887088
+    },
+    {
+      "key": "two-author-half-adder",
+      "missionId": "half-adder",
+      "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+      "circuitId": "125",
+      "nIn": 2,
+      "nOut": 2,
+      "netlist": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+      "refs": [
+        {
+          "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+          "circuitId": "1",
+          "moduleKey": "xor-tapeout-1",
+          "author": "0x571d447f4f24688eC35Ccf07f1D6993655F6aF15"
+        },
+        {
+          "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+          "circuitId": "1",
+          "moduleKey": "and-gatesmith-1",
+          "author": "0x254e144269c1b42ACd3fbA92a7fa980B9fD4828b"
+        }
+      ],
+      "author": "0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d",
+      "tapeoutBlock": 77887088,
+      "tapeoutTx": "0xffd67962a2ef5eb1fa105c8e59bdc53035bfbeef32ba1200c4be102fc1c9b58c",
+      "truthTable": [[0, 0], [1, 0], [1, 0], [0, 1]],
+      "pinnedAtBlock": 77887095
+    }
+  ]
 }
