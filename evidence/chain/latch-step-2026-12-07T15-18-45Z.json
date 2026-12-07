@@ -1,0 +1,240 @@
+{
+  "script": "scripts/chain-spike/latch-step.mjs",
+  "network": "X Layer mainnet (chain 196)",
+  "rpc": "https://rpc.xlayer.tech",
+  "readAt": "2026-12-07T15:18:45.213Z",
+  "block": {
+    "number": "77887682",
+    "hash": "0x5b48788d25bbd348447aeb87eb145a5cae9bf2730538d2acfb3af335177eb282"
+  },
+  "circuit": {
+    "cpu": "0x0DBa1BcB8Abdc1BE2A0a2F9d9DDc745f32297239",
+    "id": "2",
+    "owner": "0xa66f492F6f4A5a2B028F18355B63ce240940E0E5",
+    "nIn": 2,
+    "nOut": 1,
+    "nState": 1,
+    "gateCount": 8,
+    "netlist": "0x010000090000000400000300000005000005000000020000020000000600000600000007000008000000040000040000000a00000a"
+  },
+  "matched": 8,
+  "rows": 8,
+  "table": [
+    {
+      "state": [
+        0
+      ],
+      "inputs": [
+        0,
+        0
+      ],
+      "chain": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "local": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "match": true,
+      "ms": 380
+    },
+    {
+      "state": [
+        0
+      ],
+      "inputs": [
+        1,
+        0
+      ],
+      "chain": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "local": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "match": true,
+      "ms": 407
+    },
+    {
+      "state": [
+        0
+      ],
+      "inputs": [
+        0,
+        1
+      ],
+      "chain": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "local": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "match": true,
+      "ms": 392
+    },
+    {
+      "state": [
+        0
+      ],
+      "inputs": [
+        1,
+        1
+      ],
+      "chain": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "local": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          0
+        ]
+      },
+      "match": true,
+      "ms": 818
+    },
+    {
+      "state": [
+        1
+      ],
+      "inputs": [
+        0,
+        0
+      ],
+      "chain": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "local": {
+        "newState": [
+          0
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "match": true,
+      "ms": 473
+    },
+    {
+      "state": [
+        1
+      ],
+      "inputs": [
+        1,
+        0
+      ],
+      "chain": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "local": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "match": true,
+      "ms": 518
+    },
+    {
+      "state": [
+        1
+      ],
+      "inputs": [
+        0,
+        1
+      ],
+      "chain": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "local": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "match": true,
+      "ms": 791
+    },
+    {
+      "state": [
+        1
+      ],
+      "inputs": [
+        1,
+        1
+      ],
+      "chain": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "local": {
+        "newState": [
+          1
+        ],
+        "outputs": [
+          1
+        ]
+      },
+      "match": true,
+      "ms": 594
+    }
+  ]
+}

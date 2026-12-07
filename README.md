@@ -28,6 +28,7 @@ Published circuits by other authors that GateQuest evaluates live:
 | AND, OR | Cerebr `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF` | #1, #2 |
 | XOR | FAB-Genisis `0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6` | #53 |
 | XOR | OnlyTestXLayer `0x839bdD6fa7A66416A609A735e11DE5411B98574e` | #1 |
+| LATCH reference (`step`) | Remembrance Seal `0x0DBa1BcB8Abdc1BE2A0a2F9d9DDc745f32297239` | #2 |
 
 TapeOut contracts: factory proxy `0x1f09DAeFA827f02CBb40967cc91b259763760761`, circuits beacon `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C`. GateQuest publisher address `0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d`.
 
@@ -37,7 +38,7 @@ GateQuest turns a small logic circuit into something that does visible work. A l
 
 ## What it is
 
-- **Workshop** (`/play/:mission`): machine scene, wiring board, truth table, hints and a cause-and-effect strip, across four missions (loading gate, diverter, stamping press, two-author adder).
+- **Workshop** (`/play/:mission`): machine scene, wiring board, truth table, hints and a cause-and-effect strip, across five missions (loading gate, diverter, alarm beacon, stamping press, two-author adder).
 - **Module library** (`/modules`, `/m/:cpu/:id`): curated published TapeOut circuits with processor, circuit ID, author and live `eval`.
 - **Publish wizard**: compiles a machine to a TAP-02 netlist, quotes the live `TAPEOUT_FEE`, dry-runs the exact transaction, sends it from the learner's own wallet, then reads the circuit back.
 - **CircuitVerse import** (`/import`): opens a restricted subset of `.cv` projects and keeps the original file intact.
@@ -78,7 +79,7 @@ flowchart LR
 
 | Area | Capability |
 |---|---|
-| Learning | Four missions, truth-table testing, progressive hints, keyboard and list-view wiring, phone layout |
+| Learning | Five missions, including a remembered-signal lesson with LATCH and `step`, truth-table testing, progressive hints, keyboard and list-view wiring, phone layout |
 | X Layer reads | Browser-direct `eval` with RPC failover, block provenance and measured latency per answer |
 | Composition | REF-only parents that reuse other authors' circuits, two of them live on mainnet |
 | Publishing | Live fee quote, dry run, implementation pinning, read-after-write verification |
@@ -93,6 +94,7 @@ flowchart LR
 | Parents #124 and #125 on CPU #0 return their mission truth tables on X Layer | `pnpm --filter @gatequest/content pin-seeds --tapeout-tx <hash> --key <key> --dry-run` re-reads and re-evaluates; raw answers in `evidence/chain/seed-*.json` |
 | Seed tape-outs cost 0.0013 OKB fee each plus gas, 0.00260977 OKB in total | `evidence/chain/publish-seeds-send-2026-12-07T15-08-29Z.json` |
 | Local TAP-02 evaluator equals X Layer `eval` on 3,163 published truth tables (catalog scan, 2026-10-18) | `node scripts/chain-spike/scan-catalog.mjs` (first place TapeOut's TAP-02 reference vectors at `internal/research/tap02-vectors.json`) |
+| Remembrance Seal #2's live `step` equals the local TAP-02 beat on all 8 state and input rows | `node scripts/chain-spike/latch-step.mjs`; raw answers in `evidence/chain/latch-step-*.json` |
 | Unit, oracle and differential tests pass | `pnpm test` |
 
 Live latency depends on your network and the RPC, so GateQuest measures it in your browser on [/proof](https://gatequest-seven.vercel.app/proof) instead of quoting a number.
@@ -106,7 +108,8 @@ Live latency depends on your network and the RPC, so GateQuest measures it in yo
 
 | Milestone | State |
 |---|---|
-| Live `eval` slice, four missions, module library | Built |
+| Live `eval` slice, five missions, module library | Built |
+| Sequential lesson checked against a live LATCH `step` | Built |
 | CircuitVerse `.cv` import | Built |
 | Publish wizard with read-after-write verification | Built |
 | Two cross-author REF parents on mainnet | Built |
