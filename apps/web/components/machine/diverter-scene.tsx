@@ -54,7 +54,7 @@ const RESTING = {
 const WORDS: ActuatorWords = {
   on: "Flap right",
   off: "Flap straight",
-  frozen: "Flap frozen",
+  frozen: "Flap waiting",
 };
 
 const CABLE_A = `M${SENSORS[0].x} 176 V98 Q${SENSORS[0].x} 86 ${SENSORS[0].x + 12} 86 H${BAY.x}`;

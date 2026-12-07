@@ -48,7 +48,7 @@ const SLATS = [167, 180, 193, 206, 219, 232, 245, 258];
 const WORDS: ActuatorWords = {
   on: "Gate open",
   off: "Gate closed",
-  frozen: "Gate frozen",
+  frozen: "Gate waiting",
 };
 
 const CABLE_A = `M${SENSORS[0].x} 176 V96 Q${SENSORS[0].x} 84 ${SENSORS[0].x + 12} 84 H${BAY.x}`;

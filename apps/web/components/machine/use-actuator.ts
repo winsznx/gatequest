@@ -42,7 +42,7 @@ export function actuatorTitle(
 /** The reason shown under the title, if the actuator is not simply live. */
 export function actuatorNote(view: ActuatorView): string | null {
   if (view.status === "mismatch") return "results differ";
-  if (view.frozen) return "no signal";
+  if (view.frozen) return "needs wiring";
   if (view.status === "preview") return "preview";
   return null;
 }

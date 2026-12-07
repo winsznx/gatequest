@@ -34,7 +34,7 @@ const BAY = { x: 150, y: 92 };
 const WORDS: ActuatorWords = {
   on: "Firing",
   off: "Holding",
-  frozen: "Press frozen",
+  frozen: "Press waiting",
 };
 
 const CABLES = [

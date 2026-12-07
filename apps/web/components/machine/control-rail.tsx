@@ -101,7 +101,7 @@ export function ActuatorTag({
     view.status === "mismatch"
       ? "border-fault text-fault-ink"
       : view.frozen
-        ? "border-caution text-caution-ink"
+        ? "border-dashed border-graphite text-graphite"
         : preview
           ? "border-dashed border-graphite text-ink"
           : "border-rule text-ink";
