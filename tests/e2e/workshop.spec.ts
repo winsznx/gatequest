@@ -295,7 +295,7 @@ test.describe("publishing before GateQuest's processor is pinned", () => {
     "GateQuest's processor is pinned in this build.",
   );
 
-  test("compiles the press parent but offers no publishing and no prepublished parent", async ({
+  test("compiles the press parent, offers publishing on CPU #0 and no prepublished parent", async ({
     page,
     chain,
   }) => {
@@ -306,11 +306,11 @@ test.describe("publishing before GateQuest's processor is pinned", () => {
     const compiled = page.getByRole("region", { name: "Compiled for X Layer" });
     await expect(compiled).toContainText("Matches your board on all 8 rows");
     await expect(compiled).toContainText(
-      "Publishing opens once GateQuest's processor is set up on X Layer. Until then this composition runs in your browser.",
+      "Publish it on OnlyTestXLayer's processor from your own wallet.",
     );
     await expect(
       page.getByRole("button", { name: "Publish this parent circuit" }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
     await expect(
       page.getByRole("region", { name: "Prepublished demo composition" }),
     ).toHaveCount(0);

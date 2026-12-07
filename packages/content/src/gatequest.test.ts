@@ -10,10 +10,12 @@ import e2eSeeds from "../../../tests/e2e/data/gatequest-seeds.json" with {
   type: "json",
 };
 import {
+  FALLBACK_SEED_HOST,
   findSeededComposition,
   GATEQUEST_PROCESSOR,
   GATEQUEST_PROCESSOR_NAME,
   GATEQUEST_PROCESSOR_SYMBOL,
+  SEED_HOST,
   SEEDED_COMPOSITIONS,
 } from "./gatequest";
 import raw from "./gatequest.generated.json" with { type: "json" };
@@ -146,6 +148,35 @@ describe("gatequestSeedsSchema", () => {
     expect(paths).toEqual([]);
   });
 
+  it("accepts parents on CPU #0 while no GateQuest processor is pinned", () => {
+    // #given
+    const seeds = changed((draft) => {
+      draft.processor = null;
+      for (const composition of draft.compositions) {
+        composition.cpu = FALLBACK_SEED_HOST.cpu;
+      }
+    });
+
+    // #when
+    const paths = issuePaths(seeds);
+
+    // #then
+    expect(paths).toEqual([]);
+  });
+
+  it("rejects a parent on CPU #0 once a GateQuest processor is pinned", () => {
+    // #given
+    const seeds = changed((draft) => {
+      firstComposition(draft).cpu = FALLBACK_SEED_HOST.cpu;
+    });
+
+    // #when
+    const paths = issuePaths(seeds);
+
+    // #then
+    expect(paths).toContain("compositions.0.cpu");
+  });
+
   it("accepts a processor and a parent for every seeded mission, built from its solution", () => {
     // #when
     const paths = issuePaths(validSeeds());
@@ -191,7 +222,7 @@ describe("gatequestSeedsSchema", () => {
       "processor.createdAtBlock",
     ],
     [
-      "a parent without a pinned processor",
+      "a parent off CPU #0 while no processor is pinned",
       (seeds: GateQuestSeeds) => Object.assign(seeds, { processor: null }),
       "compositions.0.cpu",
     ],
@@ -339,6 +370,20 @@ describe("GATEQUEST_PROCESSOR and SEEDED_COMPOSITIONS", () => {
 
     // #then
     expect(frozen).toEqual([true, true]);
+  });
+
+  it("put every seeded parent on SEED_HOST, the pinned processor or else CPU #0", () => {
+    // #given
+    const expected = GATEQUEST_PROCESSOR?.cpu ?? FALLBACK_SEED_HOST.cpu;
+
+    // #when
+    const hosts = [
+      SEED_HOST.cpu,
+      ...SEEDED_COMPOSITIONS.map((composition) => composition.cpu),
+    ].map((cpu) => cpu.toLowerCase());
+
+    // #then
+    expect(new Set(hosts)).toEqual(new Set([expected.toLowerCase()]));
   });
 
   it("evaluate every seeded parent locally to the truth table pinned from X Layer", () => {

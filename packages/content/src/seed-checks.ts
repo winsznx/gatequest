@@ -136,7 +136,7 @@ export interface CompositionFacts {
   txHash: Hex;
   receipt: unknown;
   transaction: unknown;
-  /** The processor the circuit must be taped out on: the pinned GateQuest processor. */
+  /** The processor the circuit must be taped out on: the seed host (GateQuest processor, or CPU #0 while none is pinned). */
   processor: Address;
   pinnedAtBlock: number;
   /** Reads about the circuit the receipt's TapedOut names; null when it names no single one. */
@@ -371,7 +371,7 @@ export function checkProcessorCreation(
 // ----------------------------------------------------------------------- a seeded parent
 
 /**
- * Whether the transaction taped out, on the pinned processor and straight from the seeding
+ * Whether the transaction taped out, on the seed host and straight from the seeding
  * wallet, a REF-only parent of curated modules by other authors whose every row X Layer evaluated
  * as the local TAP-02 evaluator does; and with a key, whether it is that mission's parent. The
  * entry needs the key.

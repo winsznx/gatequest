@@ -1,6 +1,9 @@
 /**
  * pin-seeds.mjs: pins GateQuest's own TapeOut processor, and the parent circuits the GateQuest
- * team taped out on it, into src/gatequest.generated.json, from what X Layer returns.
+ * team taped out on the seed host, into src/gatequest.generated.json, from what X Layer returns.
+ * The seed host is the pinned GateQuest processor, or X Layer CPU #0 (OnlyTestXLayer) while there
+ * is none: since TapeOut's factory upgrade (found 2026-12-07) createCPU charges 0.1 BEM, an
+ * ERC-20, rather than OKB.
  *
  * USAGE
  *   pnpm --filter @gatequest/content pin-seeds --processor-tx <hash>
@@ -8,7 +11,7 @@
  *
  *   --dry-run        read and check everything and print it; write nothing at all
  *   --cpu <address>  with --dry-run, read the TapedOut event from this processor instead of the
- *                    pinned GateQuest processor, so the read path can be tried on any tape-out
+ *                    seed host, so the read path can be tried on any tape-out
  *   --json           print the facts, checks and entry as JSON on stdout, and the log on stderr
  *
  *   The seeded keys are the ones the missions name: press-interlock, two-author-half-adder.
@@ -19,8 +22,9 @@
  * READ-ONLY
  *   Sends only eth_chainId, eth_blockNumber, eth_getBlockByNumber, eth_getTransactionReceipt,
  *   eth_getTransactionByHash, eth_getCode and eth_call, to public https endpoints only. It never
- *   signs or broadcasts a transaction and holds no key: the user's own wallet sends createCPU and
- *   every tapeout from GateQuest, and this script reads what landed.
+ *   signs or broadcasts a transaction and holds no key. GateQuest's deployer key sends the seed
+ *   tapeouts (scripts/publish-seeds), learners publish from their own wallet in the app, and this
+ *   script only reads what landed.
  *
  * WHAT IT CHECKS (this script reads; src/seed-receipts.ts parses and src/seed-checks.ts decides)
  *   --processor-tx  The receipt succeeded; the transaction is a createCPU call to the TapeOut factory;
@@ -33,7 +37,7 @@
  *                   and the creator; name, symbol, supply and price read back as created; and the
  *                   name and symbol are the ones chosen for GateQuest.
  *   --tapeout-tx    The receipt succeeded; the transaction is a tapeout call sent straight to the
- *                   pinned processor; that processor alone emitted exactly one TapedOut, whose author
+ *                   seed host; that processor alone emitted exactly one TapedOut, whose author
  *                   is the sender, and minted the circuit to it. At the pinned block: the processor
  *                   is registered and runs the reviewed proxy; netlist(id) is the bytes the call
  *                   carried and circuitInfo matches the call and the event; the netlist decodes to
@@ -76,6 +80,7 @@ const { checkComposition, checkProcessorCreation } = await import(
 );
 const { gatequestSeedsSchema } = await import("../src/gatequest-schema.ts");
 const { MISSIONS } = await import("../src/missions.ts");
+const { FALLBACK_SEED_HOST } = await import("../src/gatequest.ts");
 
 const { X_LAYER, circuitsAbi, factoryAbi, transistorsAbi } = tapeout;
 const { processorWiringAbi } = seedReceipts;
@@ -146,7 +151,7 @@ function parseOptions() {
   }
   if (values.cpu !== undefined && !dryRun) {
     return usage(
-      "--cpu only goes with --dry-run: a parent is pinned only from the pinned GateQuest processor.",
+      "--cpu only goes with --dry-run: a parent is pinned only from the seed host (the pinned GateQuest processor, or CPU #0 while there is none).",
     );
   }
   if (values.cpu !== undefined && !viem.isAddress(values.cpu)) {
@@ -185,15 +190,12 @@ async function currentSeeds() {
   return checked.data;
 }
 
-/** Where a tape-out must come from: the pinned GateQuest processor, or --cpu in a dry run. */
+/**
+ * Where a tape-out must come from: --cpu in a dry run, else the pinned GateQuest processor, else
+ * CPU #0 (FALLBACK_SEED_HOST), which hosts the seeds while createCPU needs BEM GateQuest lacks.
+ */
 function targetProcessor(seeds) {
-  const processor = options.cpu ?? seeds.processor?.cpu;
-  if (processor === undefined) {
-    cannotStart(
-      `${SEEDS_FILE} has no GateQuest processor yet. Pin it first with --processor-tx, or try the read path with --dry-run --cpu <address>.`,
-    );
-  }
-  return processor;
+  return options.cpu ?? seeds.processor?.cpu ?? FALLBACK_SEED_HOST.cpu;
 }
 
 function cannotStart(problem) {
@@ -542,14 +544,13 @@ async function evalRows(rpc, processor, circuitId, info, block) {
 /** The seeds file with the new entry in place, or why it cannot take it. */
 function nextSeeds(seeds, entry) {
   if (options.kind === "processor") {
-    const pinned = seeds.processor;
-    if (
-      pinned !== null &&
-      pinned.cpu.toLowerCase() !== entry.cpu.toLowerCase() &&
-      seeds.compositions.length > 0
-    ) {
+    const elsewhere = seeds.compositions.filter(
+      (composition) =>
+        composition.cpu.toLowerCase() !== entry.cpu.toLowerCase(),
+    );
+    if (elsewhere.length > 0) {
       throw new PinError(
-        `the seeded parents live on the pinned processor ${pinned.cpu}, so another processor cannot replace it while they are pinned`,
+        `the seeded parents live on ${elsewhere[0].cpu}, so a processor at ${entry.cpu} cannot become their host while they are pinned`,
       );
     }
     return { ...seeds, processor: entry };

@@ -208,14 +208,15 @@ export interface SeededCompositionRef {
 }
 
 /**
- * A parent circuit the GateQuest team taped out on the GateQuest processor, read back from X Layer
+ * A parent circuit the GateQuest team taped out on the seed host (the GateQuest processor, or CPU #0
+ * while there is none), read back from X Layer
  * by scripts/pin-seeds.mjs: its netlist REFs only curated modules by other authors, and every row
  * of its truth table came from eval and matched the local TAP-02 evaluator.
  */
 export interface SeededComposition {
   key: SeededCompositionKey;
   missionId: MissionId;
-  /** The GateQuest processor. */
+  /** The seed host: the GateQuest processor, or CPU #0 while there is none. */
   cpu: Address;
   /** Decimal string, as in ModuleBinding.circuitId. */
   circuitId: string;

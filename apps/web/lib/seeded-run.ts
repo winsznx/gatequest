@@ -1,7 +1,7 @@
 import type {
   CuratedModule,
-  GateQuestProcessor,
   SeededComposition,
+  SeedHost,
 } from "@gatequest/content";
 import {
   type Address,
@@ -19,8 +19,8 @@ export type { AuthorVerdict } from "./author-verdict";
 
 /*
  * Before a guest's machine runs on a parent the GateQuest team prepublished, the parent is read
- * back from X Layer and checked against what was pinned: the same netlist, on GateQuest's own
- * processor, with REF records to exactly the curated modules the mission hands out. Only then does
+ * back from X Layer and checked against what was pinned: the same netlist, on the seed host
+ * (GateQuest's own processor, or CPU #0 while there is none), with REF records to exactly the curated modules the mission hands out. Only then does
  * it drive the machine, and only a parent whose REF children were all taped out by someone else
  * than its own author gets the cross-author label.
  */
@@ -38,7 +38,8 @@ export type SeedVerdict =
 
 export interface SeedCheckInput {
   seed: SeededComposition;
-  processor: GateQuestProcessor | null;
+  /** The processor GateQuest seeds on: SEED_HOST from @gatequest/content. */
+  host: SeedHost;
   /** The machine the parent should drive. */
   machine: { nIn: number; nOut: number };
   /** The parent and everything it REFs, as the reader loaded it from X Layer. */
@@ -73,7 +74,7 @@ function distinctRefs(closure: CircuitClosure): { cpu: Address; id: bigint }[] {
 
 export function checkSeededParent({
   seed,
-  processor,
+  host,
   machine,
   closure,
   curatedAt,
@@ -82,8 +83,10 @@ export function checkSeededParent({
   const problems: string[] = [];
   const { root } = closure;
 
-  if (processor === null || !sameAddress(seed.cpu, processor.cpu)) {
-    problems.push("The parent is not on GateQuest's own processor.");
+  if (!sameAddress(seed.cpu, host.cpu)) {
+    problems.push(
+      `The parent is not on ${host.name}, the processor GateQuest seeds on.`,
+    );
   }
   if (bytesToHex(encodeNetlist(root.elements)) !== seed.netlist.toLowerCase()) {
     problems.push(

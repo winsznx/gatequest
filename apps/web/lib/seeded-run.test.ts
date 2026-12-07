@@ -1,9 +1,10 @@
 import {
   type CuratedModule,
-  type GateQuestProcessor,
+  FALLBACK_SEED_HOST,
   getModule,
   resolveCuratedCircuit,
   type SeededComposition,
+  type SeedHost,
 } from "@gatequest/content";
 import {
   type Address,
@@ -23,17 +24,10 @@ const GATEQUEST_CPU: Address = "0x801D91fd7859344672eEfEeEb8730F22Aa817B08";
 /** Synthetic author of that rehearsal; nobody holds its key. */
 const SEEDER: Address = "0x02652D9B94AD7f4026c27D3EEaa87c1bBe6B95B1";
 
-const PROCESSOR: GateQuestProcessor = {
+const HOST: SeedHost = {
   cpu: GATEQUEST_CPU,
-  transistors: "0x544100305fe35cB8940AD8477402190231f23da0",
-  cpuIndex: 376,
   name: "GateQuest",
-  symbol: "GQ",
-  creator: SEEDER,
-  createdAtBlock: 73_679_314,
-  createTx:
-    "0x2a740096f59f27a6df70e3f27d52714dad1aaa6da83db791bb0f6a0300811a0e",
-  pinnedAtBlock: 73_679_400,
+  kind: "gatequest",
 };
 
 function and3(module: CuratedModule): Element[] {
@@ -95,7 +89,7 @@ function curatedAt(cpu: Address, id: bigint): CuratedModule | undefined {
 function input(overrides: Partial<SeedCheckInput> = {}): SeedCheckInput {
   return {
     seed: SEED,
-    processor: PROCESSOR,
+    host: HOST,
     machine: { nIn: 3, nOut: 1 },
     closure: closureOf(PRESS_ELEMENTS),
     curatedAt,
@@ -150,13 +144,39 @@ describe("checkSeededParent", () => {
 
   it("refuses a parent on another processor", () => {
     // #given
-    const processor = { ...PROCESSOR, cpu: AND.cpu };
+    const host = { ...HOST, cpu: AND.cpu };
     // #when
-    const verdict = checkSeededParent(input({ processor }));
+    const verdict = checkSeededParent(input({ host }));
     // #then
     expect(verdict).toEqual({
       ok: false,
-      problems: ["The parent is not on GateQuest's own processor."],
+      problems: [
+        "The parent is not on GateQuest, the processor GateQuest seeds on.",
+      ],
+    });
+  });
+
+  it("accepts a parent on CPU #0 while CPU #0 is the seed host", () => {
+    // #given
+    const host: SeedHost = { ...FALLBACK_SEED_HOST, kind: "fallback" };
+    const seed = { ...SEED, cpu: FALLBACK_SEED_HOST.cpu };
+    // #when
+    const verdict = checkSeededParent(input({ host, seed }));
+    // #then
+    expect(verdict.ok).toBe(true);
+  });
+
+  it("refuses a parent off CPU #0 while CPU #0 is the seed host", () => {
+    // #given
+    const host: SeedHost = { ...FALLBACK_SEED_HOST, kind: "fallback" };
+    // #when
+    const verdict = checkSeededParent(input({ host }));
+    // #then
+    expect(verdict).toEqual({
+      ok: false,
+      problems: [
+        "The parent is not on OnlyTestXLayer, the processor GateQuest seeds on.",
+      ],
     });
   });
 

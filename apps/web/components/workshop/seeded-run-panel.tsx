@@ -1,6 +1,10 @@
 "use client";
 
-import type { CuratedModule, SeededComposition } from "@gatequest/content";
+import {
+  type CuratedModule,
+  SEED_HOST,
+  type SeededComposition,
+} from "@gatequest/content";
 import { X_LAYER } from "@gatequest/tapeout";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -92,7 +96,8 @@ export function SeededRunPanel({
         >
           #{seed.circuitId}
         </Link>{" "}
-        on GateQuest's processor reuses {joinWords(children)} through REF.
+        on {SEED_HOST.name}'s processor reuses {joinWords(children)} through
+        REF.
       </p>
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-meta">
         <dt className="text-graphite">Published by</dt>

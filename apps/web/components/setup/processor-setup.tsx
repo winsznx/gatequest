@@ -1,6 +1,10 @@
 "use client";
 
-import { GATEQUEST_PROCESSOR, MISSIONS } from "@gatequest/content";
+import {
+  FALLBACK_SEED_HOST,
+  GATEQUEST_PROCESSOR,
+  MISSIONS,
+} from "@gatequest/content";
 import {
   type Address,
   type CreatedProcessor,
@@ -381,7 +385,7 @@ export function ProcessorSetup(): ReactElement {
         ? created.network === "x-layer"
           ? "Your wallet created GateQuest's processor. Pin it with the command below, then build and deploy GateQuest again."
           : "Your wallet created a processor on the local fork of X Layer, where nothing is pinned into GateQuest."
-        : `GateQuest publishes learners' parent circuits on a TapeOut processor of its own. This page creates that processor once, from your wallet, and checks on ${placeOf(PUBLISH_NETWORK)} what the transaction did.`;
+        : `Since TapeOut's factory upgrade, createCPU charges its deploy fee as 0.1 BEM, an ERC-20 token, instead of OKB, so a wallet needs BEM and an approval before this page can create GateQuest's own processor. Until one exists, GateQuest publishes seeded and learner circuits on X Layer CPU #0, OnlyTestXLayer (${FALLBACK_SEED_HOST.cpu}). This page creates the processor once, from your wallet, and checks on ${placeOf(PUBLISH_NETWORK)} what the transaction did.`;
 
   return (
     <div className="page-width py-10 md:py-14">

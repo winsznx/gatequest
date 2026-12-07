@@ -1,4 +1,4 @@
-import { GATEQUEST_PROCESSOR } from "@gatequest/content";
+import { SEED_HOST } from "@gatequest/content";
 import {
   type Address,
   type ChainNetwork,
@@ -7,8 +7,9 @@ import {
 import { getAddress, isAddress } from "viem";
 
 /*
- * Where publishing goes. The processor is GateQuest's own, pinned in @gatequest/content once it
- * exists on X Layer. Three build-time settings exist for development and tests only:
+ * Where publishing goes: SEED_HOST from @gatequest/content, which is GateQuest's own processor once
+ * one is pinned and X Layer CPU #0 (OnlyTestXLayer) until then, since createCPU now charges 0.1
+ * BEM rather than OKB. Three build-time settings exist for development and tests only:
  *
  * NEXT_PUBLIC_PUBLISH_TARGET_CPU        another registered processor to publish to, such as one
  *                                       created on a local fork for a rehearsal.
@@ -43,7 +44,7 @@ export interface PublishRpc {
 }
 
 export interface Publishing {
-  /** null until GateQuest's processor exists and no override is set. */
+  /** null only when no processor is pinned and no override is set; the app always passes SEED_HOST. */
   target: PublishTarget | null;
   rpc: PublishRpc;
 }
@@ -158,9 +159,6 @@ export const PUBLISH_NETWORK: ChainNetwork = PUBLISH_RPC.ok
 
 /** Where this build publishes, with its development settings applied. */
 export const PUBLISHING: Configured<Publishing> = publishingFrom(
-  publishTargetFrom(
-    process.env.NEXT_PUBLIC_PUBLISH_TARGET_CPU,
-    GATEQUEST_PROCESSOR,
-  ),
+  publishTargetFrom(process.env.NEXT_PUBLIC_PUBLISH_TARGET_CPU, SEED_HOST),
   PUBLISH_RPC,
 );

@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  GATEQUEST_PROCESSOR,
   resolveCuratedCircuit,
+  SEED_HOST,
   type SeededComposition,
 } from "@gatequest/content";
 import type { CircuitClosure } from "@gatequest/tapeout";
@@ -60,7 +60,7 @@ export function useSeededParent(
     }
     const verdict = checkSeededParent({
       seed: parent,
-      processor: GATEQUEST_PROCESSOR,
+      host: SEED_HOST,
       machine,
       closure,
       curatedAt,

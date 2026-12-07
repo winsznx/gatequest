@@ -3,14 +3,13 @@
 import {
   type CuratedModule,
   findSeededComposition,
-  GATEQUEST_PROCESSOR,
-  GATEQUEST_PROCESSOR_NAME,
   getModule,
   MACHINES,
   MISSIONS,
   type Mission,
   type MissionId,
   resolveCuratedCircuit,
+  SEED_HOST,
   type SeededComposition,
   toModuleBinding,
 } from "@gatequest/content";
@@ -122,7 +121,7 @@ import { WorkshopScene } from "./workshop-scene";
 const CYCLE_STEP_MS = 650;
 const CYCLE_TOTAL_MS = 4000;
 
-/** Where this build publishes, as the publish entry takes it; null until GateQuest's processor is set up. */
+/** Where this build publishes, as the publish entry takes it; null only when a test build sets no processor. */
 const ENTRY_TARGET: Configured<PublishTarget> | null = !PUBLISHING.ok
   ? PUBLISHING
   : PUBLISHING.value.target === null
@@ -225,11 +224,10 @@ function referenceTarget(module: CuratedModule): ChainTarget {
   };
 }
 
-/** The pinned name of the processor a parent lives on, when it is GateQuest's own. */
+/** The pinned name of the processor a parent lives on, when it is the seed host. */
 function processorNameOf(ref: CircuitRef): { cpuName?: string } {
-  return GATEQUEST_PROCESSOR !== null &&
-    ref.cpu.toLowerCase() === GATEQUEST_PROCESSOR.cpu.toLowerCase()
-    ? { cpuName: GATEQUEST_PROCESSOR.name }
+  return ref.cpu.toLowerCase() === SEED_HOST.cpu.toLowerCase()
+    ? { cpuName: SEED_HOST.name }
     : {};
 }
 
@@ -528,7 +526,7 @@ function MissionBench({
 
   /** Runs the machine on the prepublished parent once X Layer's copy passed every check. */
   function runSeeded(parent: SeededComposition, verdict: PassedSeed): void {
-    const label = `prepublished demo composition #${parent.circuitId} on ${GATEQUEST_PROCESSOR_NAME}`;
+    const label = `prepublished demo composition #${parent.circuitId} on ${SEED_HOST.name}`;
     enterRun({
       ref: { cpu: parent.cpu, id: BigInt(parent.circuitId) },
       // The parent label promises REFs to other authors' circuits, so it needs them shown.
@@ -929,7 +927,7 @@ function MissionBench({
         }
         unavailable={
           setup.publishable && ENTRY_TARGET === null
-            ? `Publishing opens once GateQuest's processor is set up on X Layer. Until then this ${mission.machine === "half-adder-board" ? "adder" : "composition"} runs in your browser.`
+            ? `Publishing opens once this build names a processor to publish to. Until then this ${mission.machine === "half-adder-board" ? "adder" : "composition"} runs in your browser.`
             : undefined
         }
       >

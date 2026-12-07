@@ -1,0 +1,198 @@
+{
+  "script": "packages/content/scripts/publish-seeds.mjs",
+  "network": "X Layer mainnet (chain 196)",
+  "mode": "dry-run",
+  "startedAt": "2026-12-07T14:39:08.209Z",
+  "from": "0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d",
+  "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+  "balanceAtStartWei": "0",
+  "parents": [
+    {
+      "key": "press-interlock",
+      "steps": [],
+      "verifyCompiled": {
+        "equivalent": true,
+        "mismatchedRows": [],
+        "unresolved": []
+      },
+      "bytes": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+      "quote": {
+        "chainId": 196,
+        "network": "x-layer",
+        "issuedAt": 1796654349244,
+        "blockNumber": "77885313",
+        "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "from": "0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d",
+        "netlist": {
+          "nIn": 3,
+          "nOut": 1,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                5,
+                4
+              ]
+            }
+          ]
+        },
+        "bytes": "0x0240dd85697dfbba97887c6dd058d2396edd83e826000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000005000004",
+        "nIn": 3,
+        "nOut": 1,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "20000001",
+        "implementation": {
+          "ok": false,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": null,
+        "registered": false,
+        "processorCodeHash": null,
+        "issues": [],
+        "children": [],
+        "expectedInfo": null,
+        "fee": null,
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": null
+        },
+        "predictedCircuitId": null,
+        "dryRunError": null,
+        "gasLimit": null,
+        "maxCostWei": null,
+        "ready": false,
+        "blockers": [
+          "TapeOut's contracts on X Layer have changed since GateQuest reviewed them: the factory implementation is 0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a, not 0x74956236Ab64eD143933040B4137E8A352e4d17b. Publishing stays off until the new code has been reviewed."
+        ]
+      },
+      "outcome": "NOT_READY"
+    },
+    {
+      "key": "two-author-half-adder",
+      "steps": [],
+      "verifyCompiled": {
+        "equivalent": true,
+        "mismatchedRows": [],
+        "unresolved": []
+      },
+      "bytes": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+      "quote": {
+        "chainId": 196,
+        "network": "x-layer",
+        "issuedAt": 1796654352548,
+        "blockNumber": "77885316",
+        "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+        "from": "0x61Fa2177a5e5470BE75a7c4d947E39a156f3015d",
+        "netlist": {
+          "nIn": 2,
+          "nOut": 2,
+          "elements": [
+            {
+              "op": "REF",
+              "cpu": "0x839bdD6fa7A66416A609A735e11DE5411B98574e",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            },
+            {
+              "op": "REF",
+              "cpu": "0x40dd85697dfBBa97887c6dD058d2396eDd83e826",
+              "id": "1",
+              "nIns": 2,
+              "nOuts": 1,
+              "ins": [
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        "bytes": "0x02839bdd6fa7a66416a609a735e11de5411b98574e000000000000000102010000020000030240dd85697dfbba97887c6dd058d2396edd83e82600000000000000010201000002000003",
+        "nIn": 2,
+        "nOut": 2,
+        "counts": {
+          "nand": 0,
+          "latch": 0,
+          "ref": 2
+        },
+        "gasPrice": "20000001",
+        "implementation": {
+          "ok": false,
+          "expected": {
+            "factoryImplementation": "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          },
+          "actual": {
+            "factoryImplementation": "0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a",
+            "transistorsImplementation": "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
+            "circuitsImplementation": "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
+            "circuitsCodeHash": "0x7a15c353205e5245f40f5f5524542a982a4bb3b9a28476e4f10845163f941b30"
+          }
+        },
+        "cpuName": null,
+        "registered": false,
+        "processorCodeHash": null,
+        "issues": [],
+        "children": [],
+        "expectedInfo": null,
+        "fee": null,
+        "transistors": {
+          "needed": {
+            "nand": "0",
+            "latch": "0"
+          },
+          "held": null
+        },
+        "predictedCircuitId": null,
+        "dryRunError": null,
+        "gasLimit": null,
+        "maxCostWei": null,
+        "ready": false,
+        "blockers": [
+          "TapeOut's contracts on X Layer have changed since GateQuest reviewed them: the factory implementation is 0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a, not 0x74956236Ab64eD143933040B4137E8A352e4d17b. Publishing stays off until the new code has been reviewed."
+        ]
+      },
+      "outcome": "NOT_READY"
+    }
+  ],
+  "finishedAt": "2026-12-07T14:39:15.448Z"
+}

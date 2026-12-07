@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { chainKey } from "./chain-key";
 import {
+  FALLBACK_SEED_HOST,
   GATEQUEST_PROCESSOR_NAME,
   GATEQUEST_PROCESSOR_SYMBOL,
 } from "./gatequest";
@@ -89,7 +90,7 @@ const compositionSchema = z
 
 /**
  * The shape of src/gatequest.generated.json, with every cross-reference checked: each parent sits
- * on the pinned processor, REFs only curated modules by other authors, and serves the mission that
+ * on the pinned processor (on CPU #0, FALLBACK_SEED_HOST, while none is pinned), REFs only curated modules by other authors, and serves the mission that
  * names its key. The app does not parse with it; gatequest.test.ts holds the committed file to it,
  * and pin-seeds.mjs checks the whole file with it before writing.
  */
@@ -124,7 +125,14 @@ export const gatequestSeedsSchema: z.ZodType<GateQuestSeeds> = z
       circuits.add(identity);
       const { processor } = seeds;
       if (processor === null) {
-        problem("A seeded parent needs a pinned GateQuest processor.", "cpu");
+        if (
+          composition.cpu.toLowerCase() !== FALLBACK_SEED_HOST.cpu.toLowerCase()
+        ) {
+          problem(
+            `With no GateQuest processor pinned, a seeded parent sits on CPU #0 ${FALLBACK_SEED_HOST.cpu}, not on ${composition.cpu}.`,
+            "cpu",
+          );
+        }
         return;
       }
       if (composition.cpu.toLowerCase() !== processor.cpu.toLowerCase()) {
