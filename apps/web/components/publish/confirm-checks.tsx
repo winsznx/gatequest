@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { cx } from "@/components/ui/class-names";
 import {
   IconCaution,
@@ -62,9 +62,11 @@ export function ConfirmChecks<Id extends string>({
     : checks.some((check) => check.outcome === "fail")
       ? OUTCOMES.fail
       : OUTCOMES.skipped;
+  const [open, setOpen] = useState(!allPassed);
   return (
     <details
-      open={!allPassed}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
       className="group rounded-control border border-rule"
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-control px-3 py-2.5 text-meta font-medium text-ink hover:bg-tray max-sm:min-h-11 [&::-webkit-details-marker]:hidden">

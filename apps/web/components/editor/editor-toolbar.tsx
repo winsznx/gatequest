@@ -111,7 +111,7 @@ function ModuleMenu({
           className="absolute top-full left-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-control border border-rule bg-paper p-1 shadow-lift"
         >
           <p className="px-2 pt-1.5 pb-1 text-meta-sm text-graphite">
-            Add a module
+            Add a module. Pick one as often as you need it.
           </p>
           <ul>
             {modules.map((module) => (
@@ -120,9 +120,10 @@ function ModuleMenu({
                   type="button"
                   className="flex w-full items-start gap-2.5 rounded-chip px-2 py-2 text-left hover:bg-tray"
                   onKeyDown={closeOnEscape}
-                  onClick={() => {
+                  onClick={(event) => {
+                    const item = event.currentTarget;
                     onPick(module);
-                    close();
+                    requestAnimationFrame(() => item.focus());
                   }}
                 >
                   <IconChip

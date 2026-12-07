@@ -241,7 +241,7 @@ function press(): Mission {
     title: "Stamping press",
     summary: "Stamp only when the guard is closed and both buttons are held.",
     brief:
-      "The press must never stamp while a hand could be under it. It may fire only when the guard is closed and both buttons are held. This time the parts tray has no NAND gates, just an AND module someone already published on X Layer. Use it twice. Your circuit becomes a parent that reuses their work through REF.",
+      "The press must never stamp while a hand could be under it. It may fire only when the guard is closed and both buttons are held. This time the parts tray has no NAND gates, just an AND module someone already published on X Layer. Use it twice. Your circuit becomes a parent that reuses their work through REF: a link that calls their published circuit by its address and number, instead of copying its gates.",
     machine: machine.id,
     concepts: [
       "Reusing a published module",
@@ -288,7 +288,7 @@ function halfAdder(): Mission {
     order: 5,
     title: "Two authors, one adder",
     summary: "Add two bits with modules that two other authors published.",
-    brief: `This board adds two bits. Sum shows the ones digit of A + B and Carry the twos digit, so 1 + 1 lights Carry alone. Your parts tray has no NAND gates, just two circuits already published on X Layer: ${credit(ADDER_XOR)}, and ${credit(ADDER_AND)}. Your adder becomes a parent that reuses both authors' work through REF.`,
+    brief: `This board adds two bits. Sum shows the ones digit of A + B and Carry the twos digit, so 1 + 1 lights Carry alone. Your parts tray has no NAND gates, just two circuits already published on X Layer: ${credit(ADDER_XOR)}, and ${credit(ADDER_AND)}. Your adder becomes a parent that reuses both authors' work through REF, a link that calls each published circuit instead of copying its gates.`,
     machine: machine.id,
     concepts: ["Half adder", "Sum and carry", "REF composition"],
     expected: [

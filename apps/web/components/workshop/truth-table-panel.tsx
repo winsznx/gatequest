@@ -204,7 +204,7 @@ export function TruthTablePanel({
                       type="button"
                       onClick={() => onSetInputs([...row.inputs])}
                       aria-label={`Set the machine to ${caseWords(inputs, row.inputs)}, packed ${packBits(row.inputs)}${onMachine ? ", showing now" : ""}`}
-                      className="inline-flex cursor-pointer flex-col items-start gap-0.5 rounded-chip p-0.5 text-left hover:bg-tray-strong max-sm:min-h-11"
+                      className="inline-flex cursor-pointer flex-col items-start gap-0.5 rounded-chip p-0.5 text-left hover:bg-tray max-sm:min-h-11"
                     >
                       <Pills values={row.inputs} ports={inputs} />
                       {/* In a narrow column the byte sits under the pills in every row alike. Ink, not

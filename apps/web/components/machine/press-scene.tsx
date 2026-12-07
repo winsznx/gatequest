@@ -27,8 +27,8 @@ const BUTTONS = [
   { index: LEFT, x: 110 },
   { index: RIGHT, x: 548 },
 ] as const;
-/** The guard switch sits under the guard's left half so three switches fit at 375px. */
-const RAIL_X = [344, 110, 548];
+/** Switches read left to right in input order, guard first, matching the board and truth table. */
+const RAIL_X = [110, 344, 548];
 const BAY = { x: 150, y: 92 };
 
 const WORDS: ActuatorWords = {
@@ -152,16 +152,6 @@ export function PressScene({
           className={styles.floorBand}
         />
         <line x1={0} x2={640} y1={332} y2={332} className={styles.line} />
-        {RAIL_X.map((x) => (
-          <line
-            key={x}
-            x1={x}
-            x2={x}
-            y1={332}
-            y2={360}
-            className={styles.conduit}
-          />
-        ))}
 
         {CABLES.map((cable) => (
           <SignalCable

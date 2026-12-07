@@ -326,6 +326,7 @@ function MissionBench({
   const reduceMotion = useReducedMotion();
   const cycleTimer = useRef<number | undefined>(undefined);
   const machineRef = useRef<HTMLDivElement>(null);
+  const xlayerRef = useRef<HTMLDivElement>(null);
   /** The board this bench last wrote to storage. */
   const lastSaved = useRef<Circuit | null>(null);
   const completionTitle = useRef<HTMLSpanElement>(null);
@@ -782,7 +783,19 @@ function MissionBench({
           )}
           {refAction && next !== null ? refAction("secondary") : null}
           {reference || mission.memory ? (
-            <Button onClick={compare}>Compare with X Layer reference</Button>
+            <Button
+              onClick={() => {
+                compare();
+                requestAnimationFrame(() =>
+                  xlayerRef.current?.scrollIntoView({
+                    block: "start",
+                    behavior: reduceMotion ? "auto" : "smooth",
+                  }),
+                );
+              }}
+            >
+              Compare with X Layer reference
+            </Button>
           ) : null}
         </>
       }
@@ -967,7 +980,7 @@ function MissionBench({
     </>
   );
 
-  const xlayer = mission.memory ? (
+  const xlayerPanel = mission.memory ? (
     <MemoryPanel
       circuit={circuit}
       reference={mission.memory.reference}
@@ -1046,6 +1059,7 @@ function MissionBench({
       ) : null}
     </div>
   );
+  const xlayer = <div ref={xlayerRef}>{xlayerPanel}</div>;
 
   return (
     <>
