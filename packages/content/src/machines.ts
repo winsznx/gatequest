@@ -99,6 +99,27 @@ export const MACHINES: Readonly<Record<MachineId, MachineDefinition>> =
         },
       ],
     },
+    // The stored bit is the last input: the beacon as it is now. The output is what it becomes.
+    beacon: {
+      id: "beacon",
+      title: "Alarm beacon",
+      inputs: [
+        { name: "alarm", label: "Alarm" },
+        { name: "keep", label: "Keep lit" },
+        { name: "stored", label: "Beacon now" },
+      ],
+      outputs: [
+        {
+          name: "next",
+          label: "Next beat",
+          phrases: {
+            on: "beacon lit next beat",
+            off: "beacon dark next beat",
+            floating: "next beat has no signal",
+          },
+        },
+      ],
+    },
     "signal-board": signalBoard(2, 1),
     // The signal board's two switches and two lamps, named for a half adder's ports.
     "half-adder-board": {

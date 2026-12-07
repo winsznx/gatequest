@@ -36,6 +36,11 @@ const RULES: Record<MissionId, { nIn: number; fn: Oracle }> = {
     nIn: 2,
     fn: ([a = 0, b = 0]) => [bit((a + b) % 2 === 1), bit(a + b >= 2)],
   },
+  // A set-and-hold memory: set by the alarm, kept while held, cleared when let go.
+  beacon: {
+    nIn: 3,
+    fn: ([alarm, keep, now]) => [bit(alarm === 1 || (now === 1 && keep === 1))],
+  },
 };
 
 function tableOf({ nIn, fn }: { nIn: number; fn: Oracle }): Bit[][] {
@@ -271,6 +276,7 @@ describe("seeded parents", () => {
     expect(seeded).toEqual([
       ["loading-gate", null],
       ["diverter", null],
+      ["beacon", null],
       ["press", { compositionKey: "press-interlock" }],
       ["half-adder", { compositionKey: "two-author-half-adder" }],
     ]);
@@ -514,8 +520,9 @@ describe("MISSIONS", () => {
     expect(order).toEqual([
       [1, "loading-gate"],
       [2, "diverter"],
-      [3, "press"],
-      [4, "half-adder"],
+      [3, "beacon"],
+      [4, "press"],
+      [5, "half-adder"],
     ]);
   });
 

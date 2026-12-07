@@ -30,10 +30,12 @@ export type {
   MachineOutput,
   Mission,
   MissionId,
+  MissionMemory,
   ModuleAuthor,
   ModuleRef,
   OutputPhrases,
   SeededComposition,
   SeededCompositionKey,
   SeededCompositionRef,
+  StepReference,
 } from "./types";

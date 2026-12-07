@@ -1,6 +1,12 @@
 "use client";
 
-import type { Bit, ChainEvaluation, CircuitRef } from "@gatequest/tapeout";
+import type {
+  Bit,
+  ChainEvaluation,
+  ChainStep,
+  CircuitRef,
+  StepRow,
+} from "@gatequest/tapeout";
 import { useEffect, useRef, useState } from "react";
 import { getReader } from "./chain";
 import type { ChainRead } from "./machine-state";
@@ -163,4 +169,82 @@ export function useChainTable(): ChainTableController {
   }
 
   return { table, request, cancel };
+}
+
+export type ChainSteps =
+  | { status: "idle" }
+  | { status: "pending"; startedAt: number }
+  | {
+      status: "done";
+      rows: ChainStep[];
+      /** Milliseconds from the request to the last answer, measured in this browser. */
+      elapsedMs: number;
+    }
+  | { status: "error"; code: string; message: string; retryable: boolean };
+
+export interface ChainStepsController {
+  steps: ChainSteps;
+  /** Runs `step` for every row at one block (Multicall3 batches). Nothing is written on chain. */
+  request: (
+    target: CircuitRef,
+    rows: readonly StepRow[],
+    shape: { nState: number; nOut: number },
+  ) => void;
+  cancel: () => void;
+}
+
+/** Every (state, inputs) row of a circuit with memory, read with `step` from X Layer. */
+export function useChainSteps(): ChainStepsController {
+  const [steps, setSteps] = useState<ChainSteps>({ status: "idle" });
+  const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      if (!inFlight.current) return;
+      inFlight.current.abort();
+      inFlight.current = null;
+      setSteps((current) =>
+        current.status === "pending" ? { status: "idle" } : current,
+      );
+    },
+    [],
+  );
+
+  function cancel(): void {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    setSteps({ status: "idle" });
+  }
+
+  function request(
+    target: CircuitRef,
+    rows: readonly StepRow[],
+    shape: { nState: number; nOut: number },
+  ): void {
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const started = performance.now();
+    setSteps({ status: "pending", startedAt: Date.now() });
+
+    getReader()
+      .stepMany(target, rows, { ...shape, signal: controller.signal })
+      .then((answers) => {
+        if (controller.signal.aborted) return;
+        setSteps({
+          status: "done",
+          rows: answers,
+          elapsedMs: performance.now() - started,
+        });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setSteps({ status: "error", ...explainReadFailure(error) });
+      })
+      .finally(() => {
+        if (inFlight.current === controller) inFlight.current = null;
+      });
+  }
+
+  return { steps, request, cancel };
 }

@@ -17,6 +17,7 @@ import type {
   Bit,
   ChainEvaluation,
   ChainNetwork,
+  ChainStep,
   CircuitInfo,
   CircuitRef,
   CircuitResolver,
@@ -41,6 +42,18 @@ export interface EvaluateOptions extends ReadOptions {
    * Runs every eval at this block instead of the latest one, so a reader can look at the block a
    * transaction landed in. A node that does not have the block yet refuses the read.
    */
+  blockNumber?: bigint;
+}
+
+export interface StepRow {
+  state: readonly Bit[];
+  inputs: readonly Bit[];
+}
+
+export interface StepOptions extends ReadOptions {
+  nState: number;
+  nOut: number;
+  /** Run every call at this block instead of the latest one. */
   blockNumber?: bigint;
 }
 
@@ -112,6 +125,15 @@ export interface TapeoutReader {
     rows: readonly (readonly Bit[])[],
     options?: EvaluateOptions,
   ): Promise<ChainEvaluation[]>;
+  /**
+   * Many `step(id, state, inputs)` calls through Multicall3, batched and pinned to one block like
+   * evaluateMany. step is a read: the state goes in with each call and nothing is stored on chain.
+   */
+  stepMany(
+    ref: CircuitRef,
+    rows: readonly StepRow[],
+    options: StepOptions,
+  ): Promise<ChainStep[]>;
   /**
    * Reads a circuit and, recursively, every circuit it REFs, so it can be checked and evaluated
    * locally. Nothing is read from a processor the TapeOut factory has not registered: such a root
@@ -765,6 +787,65 @@ export function createChainSession(
     );
   };
 
+  const stepMany = async (
+    ref: CircuitRef,
+    rows: readonly StepRow[],
+    stepOptions: StepOptions,
+  ): Promise<ChainStep[]> => {
+    if (rows.length === 0) return [];
+    const nState = assertOutputCount(stepOptions.nState);
+    const nOut = assertOutputCount(stepOptions.nOut);
+    const call = callOptions(stepOptions);
+    const prepared = rows.map((row): PreparedRow => {
+      const inputs = [...row.inputs];
+      const packedInput = packBits(inputs);
+      const calldata = encodeFunctionData({
+        abi: circuitsAbi,
+        functionName: "step",
+        args: [ref.id, packBits([...row.state]), packedInput],
+      });
+      return { inputs, packedInput, calldata };
+    });
+    const batches = await withEndpoint(call, (endpoint) =>
+      evalBatches(ref, prepared, endpoint, stepOptions.blockNumber),
+    );
+    let next = 0;
+    return batches.flatMap((batch) =>
+      batch.rows.map((row, index): ChainStep => {
+        const source = rows[next];
+        next += 1;
+        const returnData = batch.returnData[index] ?? "0x";
+        if (source === undefined || returnData === "0x") {
+          throw new TapeoutChainError(
+            "CIRCUIT_NOT_FOUND",
+            `${ref.cpu} returned no data for step; it is not a TapeOut processor`,
+          );
+        }
+        const [packedState, packedOutput] = decodeResult("step", () =>
+          decodeFunctionResult({
+            abi: circuitsAbi,
+            functionName: "step",
+            data: returnData,
+          }),
+        );
+        return {
+          chainId: X_LAYER.chainId,
+          network,
+          cpu: ref.cpu,
+          id: ref.id,
+          state: [...source.state],
+          inputs: row.inputs,
+          newState: unpackBits(packedState, nState),
+          outputs: unpackBits(packedOutput, nOut),
+          blockNumber: batch.blockNumber,
+          rpcUrl: batch.url,
+          calldata: row.calldata,
+          latencyMs: batch.latencyMs,
+        };
+      }),
+    );
+  };
+
   /** The lowercased addresses among `cpus` that the factory has registered. */
   const registeredAmong = async (
     cpus: readonly Address[],
@@ -922,6 +1003,8 @@ export function createChainSession(
       marked(evaluate(ref, inputs, evaluateOptions)),
     evaluateMany: (ref, rows, evaluateOptions) =>
       marked(evaluateMany(ref, rows, evaluateOptions)),
+    stepMany: (ref, rows, stepOptions) =>
+      marked(stepMany(ref, rows, stepOptions)),
     loadClosure: (ref, closureOptions) =>
       marked(loadClosure(ref, closureOptions ?? {})),
   };

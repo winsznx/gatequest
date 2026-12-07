@@ -25,6 +25,7 @@ const OUTPUT_COLUMN: Readonly<Record<MissionId, number>> = {
   diverter: 37,
   press: 40,
   "half-adder": 28,
+  beacon: 32,
 };
 
 /** The published AND module the press reuses. */
@@ -177,6 +178,7 @@ function loadingGate(): Mission {
     reference: { moduleKey: "and-gatesmith-1" },
     composition: null,
     seeded: null,
+    memory: null,
   };
 }
 
@@ -226,6 +228,7 @@ function diverter(): Mission {
     reference: { moduleKey: "xor-tapeout-1" },
     composition: null,
     seeded: null,
+    memory: null,
   };
 }
 
@@ -234,7 +237,7 @@ function press(): Mission {
   const starter = starterBoard("press", machine);
   return {
     id: "press",
-    order: 3,
+    order: 4,
     title: "Stamping press",
     summary: "Stamp only when the guard is closed and both buttons are held.",
     brief:
@@ -273,6 +276,7 @@ function press(): Mission {
     reference: null,
     composition: { moduleKeys: [PRESS_AND] },
     seeded: { compositionKey: "press-interlock" },
+    memory: null,
   };
 }
 
@@ -281,7 +285,7 @@ function halfAdder(): Mission {
   const starter = starterBoard("half-adder", machine);
   return {
     id: "half-adder",
-    order: 4,
+    order: 5,
     title: "Two authors, one adder",
     summary: "Add two bits with modules that two other authors published.",
     brief: `This board adds two bits. Sum shows the ones digit of A + B and Carry the twos digit, so 1 + 1 lights Carry alone. Your parts tray has no NAND gates, just two circuits already published on X Layer: ${credit(ADDER_XOR)}, and ${credit(ADDER_AND)}. Your adder becomes a parent that reuses both authors' work through REF.`,
@@ -321,6 +325,70 @@ function halfAdder(): Mission {
     reference: null,
     composition: { moduleKeys: [ADDER_XOR, ADDER_AND] },
     seeded: { compositionKey: "two-author-half-adder" },
+    memory: null,
+  };
+}
+
+/**
+ * Circuit #2 on "Remembrance Seal" (CPU #183): one LATCH and seven NANDs. Its step() gives
+ * newState = A OR (state AND B) and outputs the stored bit, on all 8 rows at X Layer block
+ * 77,886,719 (evidence/chain/latch-step-2026-12-07T15-02-41Z.json).
+ */
+const BEACON_REFERENCE = {
+  cpu: "0x0DBa1BcB8Abdc1BE2A0a2F9d9DDc745f32297239",
+  cpuIndex: 183,
+  cpuName: "Remembrance Seal",
+  circuitId: "2",
+  owner: "0xa66f492F6f4A5a2B028F18355B63ce240940E0E5",
+  nIn: 2,
+  nOut: 1,
+  nState: 1,
+  netlist:
+    "0x010000090000000400000300000005000005000000020000020000000600000600000007000008000000040000040000000a00000a",
+  evidence: "evidence/chain/latch-step-2026-12-07T15-02-41Z.json",
+} as const;
+
+function beacon(): Mission {
+  const machine = MACHINES.beacon;
+  const starter = starterBoard("beacon", machine);
+  return {
+    id: "beacon",
+    order: 3,
+    title: "Alarm beacon",
+    summary: "Make the beacon remember an alarm until Keep lit is let go.",
+    brief:
+      "When the alarm trips, the beacon lights at the next beat and stays lit as long as Keep lit is held, even after the alarm stops. Let go of Keep lit and it goes dark at the next beat. The beacon remembers one bit. Your board sees that bit as Beacon now, and you wire what it should become: Next beat. Step moves Next beat into Beacon now, the way a latch does.",
+    machine: machine.id,
+    concepts: ["Memory", "Current state and next state", "LATCH"],
+    // Row i packs Alarm (bit 0), Keep lit (bit 1) and Beacon now (bit 2).
+    expected: [[0], [1], [0], [1], [0], [1], [1], [1]],
+    palette: { nand: true, moduleKeys: [] },
+    starter,
+    lockedNodeIds: starter.nodes.map((node) => node.id),
+    hints: [
+      "Next beat should be 1 when the alarm trips, and also when the beacon is lit now and Keep lit is held.",
+      "That is Alarm OR (Beacon now AND Keep lit). A NAND of Beacon now and Keep lit is the opposite of the AND part.",
+      "A OR X is NAND(NOT A, NOT X). NOT A is a NAND with Alarm on both inputs, and NOT X is the NAND you already have.",
+      "NAND(NAND(Alarm, Alarm), NAND(Beacon now, Keep lit)) on Next beat remembers the alarm while Keep lit is held.",
+    ],
+    solution: solutionBoard(
+      "beacon",
+      starter,
+      [nand("nand-1", 13, 0), nand("nand-2", 13, 12), nand("nand-3", 23, 6)],
+      wired(
+        ["in-0:out", "nand-1:a"],
+        ["in-0:out", "nand-1:b"],
+        ["in-2:out", "nand-2:a"],
+        ["in-1:out", "nand-2:b"],
+        ["nand-1:out", "nand-3:a"],
+        ["nand-2:out", "nand-3:b"],
+        ["nand-3:out", "out-0:in"],
+      ),
+    ),
+    reference: null,
+    composition: null,
+    seeded: null,
+    memory: { stateBits: 1, reference: BEACON_REFERENCE },
   };
 }
 
@@ -328,6 +396,7 @@ function halfAdder(): Mission {
 export const MISSIONS: readonly Mission[] = deepFreeze([
   loadingGate(),
   diverter(),
+  beacon(),
   press(),
   halfAdder(),
 ]);

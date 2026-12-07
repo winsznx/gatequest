@@ -120,6 +120,23 @@ export interface RpcAttempt {
  * One `eval` read from the chain, with everything a reviewer needs to repeat it:
  * the exact calldata, the processor, the block it ran at and how long it took.
  */
+/** One `step(id, state, inputs)` answer, read through Multicall3 with the block it ran at. */
+export interface ChainStep {
+  chainId: number;
+  network: ChainNetwork;
+  cpu: Address;
+  id: bigint;
+  state: Bit[];
+  inputs: Bit[];
+  newState: Bit[];
+  outputs: Bit[];
+  blockNumber: bigint;
+  rpcUrl: string;
+  /** Calldata of the inner `step(id, state, inputs)` call, repeatable directly against `cpu`. */
+  calldata: Hex;
+  latencyMs: number;
+}
+
 export interface ChainEvaluation {
   chainId: number;
   /** Set on every evaluation a reader returns; a value built by hand may leave it out. */

@@ -2,6 +2,7 @@
 
 import type { MachineId } from "@gatequest/content";
 import type { ReactElement } from "react";
+import { BeaconScene } from "@/components/machine/beacon-scene";
 import { DiverterScene } from "@/components/machine/diverter-scene";
 import { LoadingGateScene } from "@/components/machine/loading-gate-scene";
 import { PressScene } from "@/components/machine/press-scene";
@@ -14,6 +15,7 @@ const SCENES: Record<MachineId, (props: MachineSceneProps) => ReactElement> = {
   press: PressScene,
   "signal-board": SignalBoardScene,
   "half-adder-board": SignalBoardScene,
+  beacon: BeaconScene,
 };
 
 export interface WorkshopSceneProps extends MachineSceneProps {

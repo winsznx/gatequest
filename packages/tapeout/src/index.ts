@@ -4,6 +4,8 @@ export type {
   EvaluateOptions,
   LoadClosureOptions,
   ReadOptions,
+  StepOptions,
+  StepRow,
   TapeoutReader,
   TapeoutReaderOptions,
 } from "./client";
@@ -102,6 +104,7 @@ export type {
   Bit,
   ChainEvaluation,
   ChainNetwork,
+  ChainStep,
   CircuitInfo,
   CircuitRef,
   CircuitResolver,

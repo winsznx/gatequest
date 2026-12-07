@@ -17,9 +17,10 @@ export default function PlayIndexPage(): ReactElement {
         <h1 className="text-h1 md:text-h1-lg">Play</h1>
         <p className="mt-4 text-graphite">
           Each mission is a machine that does nothing until you wire its logic.
-          Your circuit runs in this browser. The first two missions can also be
-          compared with circuits already published on X Layer, and the last two
-          are built from modules other people published there.
+          Your circuit runs in this browser. The first three missions can also
+          be compared with circuits already published on X Layer, the third one
+          adds memory, and the last two are built from modules other people
+          published there.
         </p>
       </div>
       <ol className="mt-10 grid max-w-4xl gap-4 md:grid-cols-2">

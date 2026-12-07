@@ -38,6 +38,8 @@ interface FakeCircuit {
   netlist: Hex;
   owner: Address;
   evalTable?: Record<string, Hex>;
+  /** step answers keyed "<packed state>|<packed inputs>": [newState, outputs]. */
+  stepTable?: Record<string, readonly [Hex, Hex]>;
 }
 
 type CallOutcome = { result: Hex } | { revert: Hex; message: string };
@@ -181,6 +183,7 @@ class FakeChain {
       decoded.functionName !== "circuitInfo" &&
       decoded.functionName !== "netlist" &&
       decoded.functionName !== "eval" &&
+      decoded.functionName !== "step" &&
       decoded.functionName !== "ownerOf"
     ) {
       throw new Error(`the stub processor has no ${decoded.functionName}`);
@@ -232,6 +235,21 @@ class FakeChain {
             abi: circuitsAbi,
             functionName: "eval",
             result: output,
+          }),
+        };
+      }
+      case "step": {
+        const [, packedState, packedInput] = decoded.args;
+        const answer = circuit.stepTable?.[`${packedState}|${packedInput}`];
+        if (!answer)
+          throw new Error(
+            `the stub has no step answer for ${packedState}|${packedInput}`,
+          );
+        return {
+          result: encodeFunctionResult({
+            abi: circuitsAbi,
+            functionName: "step",
+            result: answer,
           }),
         };
       }
@@ -381,6 +399,90 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+/** Remembrance Seal #2 (CPU #183): newState = a OR (state AND b), output = state, read 2026-12-07. */
+const SEAL: CircuitRef = {
+  cpu: "0x0DBa1BcB8Abdc1BE2A0a2F9d9DDc745f32297239",
+  id: 2n,
+};
+const SEAL_STEPS: Record<string, readonly [Hex, Hex]> = {
+  "0x00|0x00": ["0x00", "0x00"],
+  "0x00|0x01": ["0x01", "0x00"],
+  "0x00|0x02": ["0x00", "0x00"],
+  "0x00|0x03": ["0x01", "0x00"],
+  "0x01|0x00": ["0x00", "0x01"],
+  "0x01|0x01": ["0x01", "0x01"],
+  "0x01|0x02": ["0x01", "0x01"],
+  "0x01|0x03": ["0x01", "0x01"],
+};
+const SEAL_ROWS = Array.from({ length: 8 }, (_, index) => ({
+  state: [(index >> 2) & 1] as Bit[],
+  inputs: [index & 1, (index >> 1) & 1] as Bit[],
+}));
+
+describe("stepMany", () => {
+  beforeEach(() => {
+    chain.registered.add(SEAL.cpu.toLowerCase());
+    chain.add(SEAL, {
+      info: [2, 1, 1, 8],
+      netlist:
+        "0x010000090000000400000300000005000005000000020000020000000600000600000007000008000000040000040000000a00000a",
+      owner: "0xa66f492F6f4A5a2B028F18355B63ce240940E0E5",
+      stepTable: SEAL_STEPS,
+    });
+  });
+
+  it("bundles every step with getBlockNumber in one aggregate3 call", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    await reader.stepMany(SEAL, SEAL_ROWS, { nState: 1, nOut: 1 });
+    // #then
+    const aggregates = chain
+      .requestsFor("eth_call")
+      .filter(
+        (request) =>
+          isCall(request.params[0]) &&
+          request.params[0].to === X_LAYER.multicall3,
+      );
+    expect(aggregates).toHaveLength(1);
+  });
+
+  it("returns each row's new state and outputs with the state and inputs that were sent", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const steps = await reader.stepMany(SEAL, SEAL_ROWS, {
+      nState: 1,
+      nOut: 1,
+    });
+    // #then
+    expect(
+      steps.map(
+        (step) =>
+          `${step.state.join("")}${step.inputs.join("")}>${step.newState.join("")}/${step.outputs.join("")}@${step.blockNumber}`,
+      ),
+    ).toEqual([
+      `000>0/0@${BLOCK}`,
+      `010>1/0@${BLOCK}`,
+      `001>0/0@${BLOCK}`,
+      `011>1/0@${BLOCK}`,
+      `100>0/1@${BLOCK}`,
+      `110>1/1@${BLOCK}`,
+      `101>1/1@${BLOCK}`,
+      `111>1/1@${BLOCK}`,
+    ]);
+  });
+
+  it("refuses a state width of zero before sending anything", async () => {
+    // #given
+    const reader = createTapeoutReader({ rpcUrl: RPC_URL });
+    // #when
+    const read = reader.stepMany(SEAL, SEAL_ROWS, { nState: 0, nOut: 1 });
+    // #then
+    await expect(read).rejects.toThrow(RangeError);
+  });
 });
 
 describe("evaluateMany", () => {

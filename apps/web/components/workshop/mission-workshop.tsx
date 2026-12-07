@@ -19,7 +19,9 @@ import {
   compile,
   evaluate,
   type MissionCheck,
+  type SequentialRow,
   type Signal,
+  sequentialRows,
   truthTable,
   validate,
   verifyCompiled,
@@ -95,7 +97,11 @@ import {
   type PublishTarget,
 } from "@/lib/publish-config";
 import { sentTapeout, tapeoutFlow } from "@/lib/tapeout-flow";
-import { useChainRead, useChainTable } from "@/lib/use-chain-read";
+import {
+  useChainRead,
+  useChainSteps,
+  useChainTable,
+} from "@/lib/use-chain-read";
 import { useCircuitHistory } from "@/lib/use-circuit-history";
 import { usePublish } from "@/lib/use-publish";
 import { CauseEffectStrip } from "./cause-effect-strip";
@@ -104,6 +110,7 @@ import { type CompiledCircuit, CompiledPanel } from "./compiled-panel";
 import { downloadFile } from "./download";
 import { DraftBar, type DraftSaving } from "./draft-bar";
 import { HintsPanel } from "./hints-panel";
+import { MEMORY_LAYOUT, MemoryPanel, stepRows } from "./memory-panel";
 import { MissionSteps } from "./mission-steps";
 import { ModuleCredit } from "./module-credit";
 import { ReferencePanel } from "./reference-panel";
@@ -265,6 +272,12 @@ interface Comparison {
   local: Signal[][];
 }
 
+interface MemoryComparison {
+  key: string;
+  /** The board's next state per (state, inputs) row when the comparison was asked for. */
+  rows: SequentialRow[];
+}
+
 interface BoardMessage {
   /** layoutKey of the board the message describes; it hides once the board changes. */
   layout: string;
@@ -294,6 +307,12 @@ function MissionBench({
   /** True while the machine steps through every case; its narration waits for the last one. */
   const [cycling, setCycling] = useState(false);
   const chain = useChainTable();
+  /** step() of the published LATCH circuit, for a mission with memory. */
+  const steps = useChainSteps();
+  const [memoryComparison, setMemoryComparison] =
+    useState<MemoryComparison | null>(null);
+  /** Beats stepped since the bench opened; the stored bit lives only in this browser. */
+  const [beats, setBeats] = useState(0);
   /** One eval per switch change while a published parent drives the machine. */
   const evalRead = useChainRead();
   const publish = usePublish<TapeoutQuote, TapeoutConfirmation>();
@@ -632,7 +651,41 @@ function MissionBench({
     }
   }
 
+  function compareMemory(): void {
+    const memory = mission.memory;
+    if (memory === null) return;
+    const { reference: published } = memory;
+    setMemoryComparison({
+      key,
+      rows: sequentialRows(circuit, MEMORY_LAYOUT, published.nIn),
+    });
+    steps.request(
+      { cpu: published.cpu, id: BigInt(published.circuitId) },
+      stepRows(published),
+      { nState: published.nState, nOut: published.nOut },
+    );
+    setTab("xlayer");
+  }
+
+  /** One beat: the stored bit becomes what the board says it becomes next, as a LATCH does. */
+  function stepBeat(): void {
+    const memory = mission.memory;
+    if (memory === null) return;
+    const stored = ports.inputs.length - memory.stateBits;
+    const next = bits.map((bit, index) => {
+      if (index < stored) return bit;
+      return evaluation.outputs[index - stored] ?? null;
+    });
+    if (next.some((bit) => bit === null)) return;
+    setBeats((count) => count + 1);
+    setInputs(next.map((bit): Bit => (bit === 1 ? 1 : 0)));
+  }
+
   function compare(): void {
+    if (mission.memory !== null) {
+      compareMemory();
+      return;
+    }
     if (reference === null) return;
     const width = reference.nIn;
     setComparison({ key, local: rows.map((row) => [...row.outputs]) });
@@ -728,7 +781,7 @@ function MissionBench({
             </>
           )}
           {refAction && next !== null ? refAction("secondary") : null}
-          {reference ? (
+          {reference || mission.memory ? (
             <Button onClick={compare}>Compare with X Layer reference</Button>
           ) : null}
         </>
@@ -763,6 +816,24 @@ function MissionBench({
         />
         {runOn ? (
           <ChainRunBar run={runOn} onStop={leaveRun} onShow={showRun} />
+        ) : null}
+        {mission.memory ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-rule bg-paper px-4 py-3">
+            <Button
+              variant="primary"
+              onClick={stepBeat}
+              disabled={evaluation.outputs.some((bit) => bit === null)}
+            >
+              Step one beat
+            </Button>
+            <p className="min-w-0 flex-1 text-meta text-graphite">
+              Moves Next beat into Beacon now.{" "}
+              {beats > 0
+                ? `${beats === 1 ? "1 beat" : `${beats} beats`} so far. `
+                : null}
+              The stored bit lives in this browser only.
+            </p>
+          </div>
         ) : null}
         {completion}
       </div>
@@ -896,7 +967,18 @@ function MissionBench({
     </>
   );
 
-  const xlayer = reference ? (
+  const xlayer = mission.memory ? (
+    <MemoryPanel
+      circuit={circuit}
+      reference={mission.memory.reference}
+      steps={steps.steps}
+      compared={memoryComparison === null ? null : memoryComparison.rows}
+      outdated={memoryComparison !== null && memoryComparison.key !== key}
+      ports={ports.inputs}
+      onCompare={compareMemory}
+      onCancel={steps.cancel}
+    />
+  ) : reference ? (
     <ReferencePanel
       module={reference}
       table={chain.table}

@@ -19,6 +19,7 @@ import {
 import {
   CURATED_MODULES,
   type GateQuestSeeds,
+  MISSIONS,
 } from "../../packages/content/src/index";
 import implementationCode from "../../packages/tapeout/src/fixtures/circuits-implementation-code.json" with {
   type: "json",
@@ -31,6 +32,7 @@ import transistorsCode from "../../packages/tapeout/src/fixtures/transistors-pro
 };
 import {
   type Bit,
+  beat,
   type CircuitRef,
   type CircuitResolver,
   checkNetlistBytes,
@@ -339,6 +341,40 @@ export class FakeTapeout {
         since: 0n,
       });
     }
+    // The published LATCH circuits the memory missions compare with through step().
+    for (const mission of MISSIONS) {
+      const reference = mission.memory?.reference;
+      if (reference === undefined) continue;
+      if (
+        !this.processors.some((p) => isAddressEqual(p.circuits, reference.cpu))
+      ) {
+        this.processors.push({
+          circuits: reference.cpu,
+          transistors: syntheticAddress(`transistors/${lower(reference.cpu)}`),
+          name: reference.cpuName,
+          symbol: "",
+          story: "",
+          creator: zeroAddress,
+          supplyCap: DEFAULT_SUPPLY_CAP,
+          mintPrice: 0n,
+          since: 0n,
+        });
+      }
+      this.circuits.set(
+        circuitKey(reference.cpu, BigInt(reference.circuitId)),
+        {
+          cpu: reference.cpu,
+          id: BigInt(reference.circuitId),
+          nIn: reference.nIn,
+          nOut: reference.nOut,
+          nState: reference.nState,
+          gateCount: 8,
+          netlist: reference.netlist,
+          owner: reference.owner,
+          since: 0n,
+        },
+      );
+    }
     const { seeds } = options;
     if (seeds?.processor) {
       const { processor } = seeds;
@@ -509,6 +545,29 @@ export class FakeTapeout {
         this.resolver(block),
       );
     return packBits(outputs);
+  }
+
+  /** One beat with the caller's state, as step returns it: [newState, outputs], packed LSB-first. */
+  step(
+    cpu: Address,
+    id: bigint,
+    state: Hex,
+    inputs: Hex,
+    block: bigint,
+  ): readonly [Hex, Hex] {
+    const circuit = this.circuitAt(cpu, id, block);
+    if (circuit === undefined) throw new Revert("no circuit");
+    const result = beat(
+      {
+        nIn: circuit.nIn,
+        nOut: circuit.nOut,
+        elements: decodeNetlist(hexToBytes(circuit.netlist), circuit.nIn),
+      },
+      unpackBits(hexToBytes(state), circuit.nState),
+      unpackBits(hexToBytes(inputs), circuit.nIn),
+      this.resolver(block),
+    );
+    return [packBits(result.newState), packBits(result.outputs)];
   }
 
   /**
@@ -719,6 +778,14 @@ export class FakeTapeout {
           result: this.evaluate(cpu, id, inputs, block),
         });
       }
+      case "step": {
+        const [id, state, inputs] = decoded.args;
+        return encodeFunctionResult({
+          abi: circuitsAbi,
+          functionName: "step",
+          result: this.step(cpu, id, state, inputs, block),
+        });
+      }
       case "circuitInfo": {
         const circuit = this.existing(cpu, decoded.args[0], block);
         return encodeFunctionResult({
@@ -776,8 +843,6 @@ export class FakeTapeout {
         });
       case "tapeout":
         return this.planOrThrow(request, block).returnData;
-      case "step":
-        throw new Revert("not served by the fake chain");
     }
   }
 

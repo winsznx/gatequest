@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { GATEQUEST_PROCESSOR } from "../../packages/content/src/index";
+import {
+  findSeededComposition,
+  GATEQUEST_PROCESSOR,
+} from "../../packages/content/src/index";
+
+const SEEDED_PRESS = findSeededComposition("press-interlock");
+
 import { causeStrip, expect, loadSolution, test } from "./fixtures";
 
 /** Picks a source in a list-mode menu with the keyboard: focus it, then type the option's start. */
@@ -295,7 +301,7 @@ test.describe("publishing before GateQuest's processor is pinned", () => {
     "GateQuest's processor is pinned in this build.",
   );
 
-  test("compiles the press parent, offers publishing on CPU #0 and no prepublished parent", async ({
+  test("compiles the press parent, offers publishing on CPU #0 beside the pinned press interlock", async ({
     page,
     chain,
   }) => {
@@ -313,7 +319,7 @@ test.describe("publishing before GateQuest's processor is pinned", () => {
     ).toHaveCount(1);
     await expect(
       page.getByRole("region", { name: "Prepublished demo composition" }),
-    ).toHaveCount(0);
+    ).toHaveCount(SEEDED_PRESS === null ? 0 : 1);
     expect(chain.journal).toEqual([]);
   });
 });

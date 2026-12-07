@@ -103,7 +103,8 @@ export type MachineId =
   | "diverter"
   | "press"
   | "signal-board"
-  | "half-adder-board";
+  | "half-adder-board"
+  | "beacon";
 
 export interface MachineInput {
   name: string;
@@ -136,7 +137,40 @@ export interface MachineDefinition {
   outputs: MachineOutput[];
 }
 
-export type MissionId = "loading-gate" | "diverter" | "press" | "half-adder";
+export type MissionId =
+  | "loading-gate"
+  | "diverter"
+  | "press"
+  | "half-adder"
+  | "beacon";
+
+/**
+ * A published LATCH circuit whose step() matches a memory mission row for row, checked live by
+ * scripts/chain-spike/latch-step.mjs (evidence in `evidence`).
+ */
+export interface StepReference {
+  cpu: Address;
+  cpuIndex: number;
+  cpuName: string;
+  circuitId: string;
+  /** Owner when it was read; the processor's creator taped it out but no TapedOut log was pinned. */
+  owner: Address;
+  nIn: number;
+  nOut: number;
+  nState: number;
+  netlist: Hex;
+  evidence: string;
+}
+
+/**
+ * How a mission's board holds memory: its last `stateBits` inputs are the stored bits as they are
+ * now, and its first `stateBits` outputs are what they become at the next beat.
+ */
+export interface MissionMemory {
+  stateBits: number;
+  /** The published circuit compared through step(). */
+  reference: StepReference;
+}
 
 export interface Mission {
   id: MissionId;
@@ -172,6 +206,8 @@ export interface Mission {
    * nothing: show it only when SEEDED_COMPOSITIONS holds that key.
    */
   seeded: { compositionKey: SeededCompositionKey } | null;
+  /** Set when the board is a circuit with memory: stored bits in, next bits out. */
+  memory: MissionMemory | null;
 }
 
 /** The parents GateQuest seeds on its own processor, one per composition mission. */
