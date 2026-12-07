@@ -30,7 +30,7 @@ function NoticeCard({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover and focus inside the notice only pause its timer; the dismiss button is the control.
     <div
-      className="gq-notice pointer-events-auto rounded-control bg-paper shadow-lift"
+      className="gq-notice pointer-events-auto w-full max-w-md min-w-0 rounded-control bg-paper shadow-lift"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

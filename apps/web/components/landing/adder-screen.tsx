@@ -89,8 +89,14 @@ export function AdderScreen(): ReactElement | null {
           Two strangers' circuits. One working adder.
         </h2>
         <p className={cx(LEAD, "max-w-[30em]")}>
-          Our parent circuit is nothing but calls to an XOR and an AND that
-          other people published.
+          Our parent circuit is nothing but calls to an XOR and an AND other
+          people published.{" "}
+          <Link
+            href="/play/half-adder"
+            className="text-ink underline decoration-rule underline-offset-4 hover:decoration-signal-hi-ink"
+          >
+            Publish your own from your wallet.
+          </Link>
         </p>
       </div>
 

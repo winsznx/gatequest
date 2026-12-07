@@ -641,8 +641,10 @@ export function CircuitEditor({
           notice={notice}
           onDismiss={() => setNotice(null)}
           className={cx(
-            "absolute bottom-3 left-3",
-            listMode ? "right-3" : "max-w-[calc(100%-9.5rem)]",
+            "absolute left-3 flex items-end",
+            listMode
+              ? "right-3 bottom-3"
+              : "right-3 bottom-[4.25rem] sm:right-[9.5rem] sm:bottom-3",
           )}
         />
       </div>
