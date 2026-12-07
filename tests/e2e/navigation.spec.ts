@@ -12,6 +12,8 @@ const ROUTES: { path: string; current: Record<string, "page" | "true"> }[] = [
     current: { Modules: "true" },
   },
   { path: "/import", current: { Import: "page" } },
+  { path: "/teach", current: { "For teachers": "page" } },
+  { path: "/how", current: { "How it works": "page" } },
   { path: "/proof", current: { Proof: "page" } },
 ];
 
@@ -20,7 +22,14 @@ test.describe("main navigation", () => {
     test(`marks the current section on ${route.path}`, async ({ page }) => {
       await page.goto(route.path);
       const nav = page.getByRole("navigation", { name: "Main" });
-      for (const label of ["Play", "Modules", "Import", "Proof"]) {
+      for (const label of [
+        "Play",
+        "Modules",
+        "Import",
+        "For teachers",
+        "How it works",
+        "Proof",
+      ]) {
         const link = nav.getByRole("link", { name: label });
         const expected = route.current[label];
         if (expected === undefined) {

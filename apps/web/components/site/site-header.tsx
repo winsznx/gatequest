@@ -15,10 +15,10 @@ export function SiteHeader(): ReactElement {
           <IconNand size={24} className="text-signal-hi-ink" />
           <span className="text-h3 tracking-[-0.01em]">GateQuest</span>
         </Link>
-        {/* On phones the nav drops to its own row under the brand and theme toggle. */}
+        {/* On phones the nav drops to its own row under the brand and theme toggle, and scrolls sideways when it does not fit. */}
         <nav
           aria-label="Main"
-          className="order-last flex h-11 w-full sm:order-none sm:h-14 sm:w-auto"
+          className="order-last -mx-1 flex h-11 w-[calc(100%+0.5rem)] overflow-x-auto [scrollbar-width:none] sm:order-none sm:mx-0 sm:h-14 sm:w-auto sm:overflow-visible [&::-webkit-scrollbar]:hidden"
         >
           {/* usePathname suspends on routes with unknown params under Cache Components. */}
           <Suspense fallback={<NavLinks pathname={null} />}>

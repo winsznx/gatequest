@@ -38,6 +38,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AssignmentPanel } from "@/components/classroom/assignment-panel";
 import {
   CircuitEditor,
   type CircuitEditorPalette,
@@ -55,6 +56,7 @@ import { truncateMiddle } from "@/components/ui/format-hex";
 import { IconPass } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { toggleBit } from "@/lib/bits";
+import { recordAssignedRun } from "@/lib/classroom-store";
 import {
   browserStore,
   canStore,
@@ -611,6 +613,11 @@ function MissionBench({
   function runAllCases(): void {
     const result = checkMission(circuit, mission.expected);
     setRun({ key, check: result });
+    recordAssignedRun(
+      mission.id,
+      result.passed,
+      result.passed ? null : result.firstFailingIndex,
+    );
     const width = ports.inputs.length;
     if (result.passed) {
       if (reduceMotion)
@@ -765,6 +772,7 @@ function MissionBench({
         </h2>
         <p className="mt-1 text-graphite">{mission.brief}</p>
       </section>
+      <AssignmentPanel missionId={mission.id} />
     </div>
   );
 
