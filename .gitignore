@@ -37,3 +37,6 @@ broadcast/
 
 # Next.js generated types
 next-env.d.ts
+
+# Vercel CLI link and prebuilt output
+.vercel/

@@ -303,7 +303,7 @@ test.describe("publishing the press parent", () => {
     await expect(blockers.locator(`[data-hex="${upgraded}"]`)).toBeVisible();
     await expect(
       blockers.locator(
-        '[data-hex="0x74956236Ab64eD143933040B4137E8A352e4d17b"]',
+        '[data-hex="0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a"]',
       ),
     ).toBeVisible();
     await expect(

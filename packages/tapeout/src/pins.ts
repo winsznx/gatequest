@@ -27,15 +27,20 @@ export interface ImplementationPins {
 }
 
 /**
- * The implementations GateQuest reviewed, copied from scripts/chain-spike/tapeout-lib.mjs (fork check
- * env-2 in fork-verify.mjs compares the same values). Read live at X Layer block 73,514,778
- * (2026-10-18); their OKLink-verified sources recompile to the same executable bytecode. The factory
- * is not sealed, so its owner (a 3-of-5 Safe) can swap the logic of every processor at once; a
- * publish stops when any of these differs.
+ * The implementations GateQuest reviewed. Transistors and circuits were read live at X Layer block
+ * 73,514,778 (2026-10-18); their OKLink-verified sources recompile to the same executable bytecode,
+ * and since factory 0xb41c… (block 73,915,513) renounced both beacons' ownership, that code is
+ * frozen. The factory implementation was re-pinned on 2026-12-07 at block 77,885,466 to
+ * 0x336e9f0f…, which OKLink has not verified. Its selector diff against the verified 0xb41c… adds
+ * BEM-priced createCPU (deployFee via transferFrom) and a second transistors beacon for new CPUs,
+ * and keeps isCPU, the only factory call Circuits.tapeout makes (for each REF target). Live checks:
+ * isCPU(CPU #0) true, isCPU(0x…dEaD) false, both beacon owners 0x0. Notes in
+ * internal/research/tapeout-xlayer-source/factory-v2/. The factory is still not sealed, so its
+ * owner (a 3-of-5 Safe) can change isCPU again; a publish stops when any of these differs.
  */
 export const PINNED_IMPLEMENTATIONS: Readonly<ImplementationPins> =
   Object.freeze({
-    factoryImplementation: "0x74956236Ab64eD143933040B4137E8A352e4d17b",
+    factoryImplementation: "0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a",
     transistorsImplementation: "0x265bf10faB9ddEC0eE0A649C6B9DB845f1b9a06b",
     circuitsImplementation: "0x977f217887E085D298Cb3819cDAD5A0ee35F29B2",
     circuitsCodeHash:

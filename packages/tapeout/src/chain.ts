@@ -48,7 +48,7 @@ export const X_LAYER = {
  * built from that bytecode, and to the selectors and event topics abi/provenance.json found in it.
  */
 
-/** Processor factory, implementation 0x74956236ab64ed143933040b4137e8a352e4d17b. */
+/** Processor factory, implementation 0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a since block 75,368,048 (pinned in pins.ts). */
 export const factoryAbi = [
   {
     type: "function",
