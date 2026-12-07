@@ -23,5 +23,11 @@
     "typescript": "5.9.3",
     "viem": "2.57.7",
     "vitest": "5.0.4"
+  },
+  "description": "Browser logic workshop: wire NAND gates to move machines, then reuse circuits published on X Layer through TapeOut REF composition.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/winsznx/gatequest"
   }
 }
