@@ -40,7 +40,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { AssignmentPanel } from "@/components/classroom/assignment-panel";
+import {
+  AssignmentBanner,
+  AssignmentPanel,
+} from "@/components/classroom/assignment-panel";
 import {
   CircuitEditor,
   type CircuitEditorPalette,
@@ -811,6 +814,7 @@ function MissionBench({
       <div className="min-w-0 max-w-measure">
         <h1 className="text-h1">{mission.title}</h1>
         <p className="mt-1 text-graphite">{mission.summary}</p>
+        <AssignmentBanner />
       </div>
       <MissionSteps current={mission.id} />
     </header>

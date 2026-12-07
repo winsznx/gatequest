@@ -37,6 +37,28 @@ function useJoinFromLink(): void {
  * The student's side of a class: what was assigned, their runs on it, and a progress code they
  * can hand to their teacher. Nothing here leaves the browser unless the student copies the code.
  */
+const CLASS_PANEL_ID = "class-panel";
+
+/** A slim line under the mission title, so a student who opened a class link sees it and can jump to the progress code. */
+export function AssignmentBanner(): ReactElement | null {
+  const assignment = useActiveAssignment();
+  if (assignment === null) return null;
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-graphite">
+      <span>
+        Class assignment: <span className="text-ink">{assignment.name}</span>
+        {assignment.due === null ? null : `, due ${formatDue(assignment.due)}`}
+      </span>
+      <a
+        href={`#${CLASS_PANEL_ID}`}
+        className="font-medium text-signal-hi-ink underline-offset-2 hover:underline"
+      >
+        Get your progress code
+      </a>
+    </p>
+  );
+}
+
 export function AssignmentPanel({
   missionId,
 }: {
@@ -80,8 +102,9 @@ export function AssignmentPanel({
 
   return (
     <section
+      id={CLASS_PANEL_ID}
       aria-labelledby={`${nameId}-title`}
-      className="max-w-measure space-y-4 rounded-panel border border-rule bg-paper p-4 md:p-5"
+      className="max-w-measure scroll-mt-24 space-y-4 rounded-panel border border-rule bg-paper p-4 md:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">

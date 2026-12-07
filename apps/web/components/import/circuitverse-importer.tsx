@@ -87,6 +87,16 @@ function defaultScopeId(
   return (focussed ?? supported[0])?.id ?? null;
 }
 
+/** The sample file has more outputs than one import takes; start it on its XOR so it runs at once. */
+function initialOutputs(scope: CvScopeSummary, origin: FileOrigin): number[] {
+  const outputs = defaultOutputs(scope);
+  if (outputs.length > 0 || origin !== "sample") return outputs;
+  const sample = scope.outputs.find(
+    (output) => output.label === SAMPLE_FILE.output,
+  );
+  return sample ? [sample.index] : outputs;
+}
+
 class SampleFetchError extends Error {}
 
 function reasonOf(error: unknown): string {
@@ -218,7 +228,9 @@ export function CircuitVerseImporter({
               candidate.id ===
               defaultScopeId(result.focussedCircuit, result.scopes),
           ) ?? null;
-        requestImport(load, first, first ? defaultOutputs(first) : []);
+        const outputs = first ? initialOutputs(first, next.origin) : [];
+        if (first && next.origin === "sample") setOutputChoice(outputs);
+        requestImport(load, first, outputs);
       },
       () => fail(load, { problem: READ_PROBLEM, origin: next.origin }),
     );

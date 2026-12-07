@@ -13,6 +13,8 @@ import { useFileDrop } from "./use-file-drop";
 export const SAMPLE_FILE = {
   href: "/samples/gates-circuitdata.cv",
   name: "gates-circuitdata.cv",
+  /** The output picked on load, so the sample runs at once: its XOR. */
+  output: "out6",
   licenseHref: "/samples/LICENSE-CircuitVerse.txt",
   sourceHref:
     "https://github.com/CircuitVerse/CircuitVerse/blob/6f725c5a924dc0b73527215eb5aa0618e45330e1/simulator/spec/circuits/gates-circuitdata.json",
