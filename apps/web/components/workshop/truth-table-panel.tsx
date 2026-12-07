@@ -134,15 +134,6 @@ export function TruthTablePanel({
       }
       bodyClassName="space-y-4"
     >
-      <p className="text-meta-sm text-graphite">
-        Inputs in order: {joinWords(inputs.map((port) => port.label))}, then the
-        byte X Layer would receive
-        {firstInput ? `, with ${firstInput} in bit 0` : ""}.
-        {outputs.length > 1
-          ? ` Outputs in order: ${joinWords(outputs.map((port) => port.label))}.`
-          : null}{" "}
-        Press a case to try it on the machine.
-      </p>
       <div className="@container -mx-1 overflow-x-auto px-1">
         <table className="w-full border-separate border-spacing-0 text-meta">
           <caption className="sr-only">
@@ -262,6 +253,15 @@ export function TruthTablePanel({
         </table>
       </div>
       {children}
+      <p className="text-meta-sm text-graphite">
+        Inputs in order: {joinWords(inputs.map((port) => port.label))}, then the
+        byte X Layer would receive
+        {firstInput ? `, with ${firstInput} in bit 0` : ""}.
+        {outputs.length > 1
+          ? ` Outputs in order: ${joinWords(outputs.map((port) => port.label))}.`
+          : null}{" "}
+        Press a case to try it on the machine.
+      </p>
     </Panel>
   );
 }
